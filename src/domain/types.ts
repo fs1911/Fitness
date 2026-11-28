@@ -313,6 +313,10 @@ export interface UserSettings {
   deloadAfterWeeks?: number;
   /** Gewichtsstufe für Progressionsvorschläge, falls das Gerät keine hat. */
   defaultIncrementKg?: number;
+  /** Meal-Prep-Rhythmus: Kochtag → Verzehrtage (Wochentage, 0 = Sonntag). */
+  prepSessions?: { cookWeekday: number; coversWeekdays: number[] }[];
+  /** Abendessen in der Wochenplanung: Standardvorlage oder Generator. */
+  dinnerMode?: "vorlage" | "generator";
   updatedAt: ISODateString;
 }
 

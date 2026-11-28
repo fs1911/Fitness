@@ -69,3 +69,18 @@ input[type="number"]::-webkit-outer-spin-button {
     animation: none !important;
   }
 }
+
+/* Druck / PDF (z. B. Einkaufsliste): helle Darstellung */
+@media print {
+  :root {
+    --background: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #ffffff;
+    --border: #cccccc;
+    --foreground: #000000;
+    --muted: #444444;
+  }
+  main {
+    padding-bottom: 0 !important;
+  }
+}

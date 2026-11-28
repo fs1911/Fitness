@@ -45,6 +45,10 @@ export interface GeneratorInput {
   /** Beim Tauschen: diese Kombination nicht erneut vorschlagen. */
   avoidCombos?: string[];
   seed: number;
+  /** Vorgekocht: Gericht muss mindestens so viele Tage im Kühlschrank halten. */
+  minShelfLifeDays?: number;
+  /** Vorgekocht für mehrere Tage: nur meal-prep-taugliche Gerichte (nicht „frisch besser“). */
+  requireMealPrep?: boolean;
 }
 
 export class GeneratorError extends Error {}
@@ -355,8 +359,12 @@ export function generateDish(input: GeneratorInput): GeneratedDish {
       withinTolerance: isWithin(deviation) && dish.activeMinutes <= MAX_ACTIVE_MINUTES,
       combo: key,
     };
-    if (result.withinTolerance) return assertNoExclusions(result, input);
-    if (!best || score(deviation) < score(best.deviation)) best = result;
+    const prepOk =
+      dish.shelfLifeDays >= (input.minShelfLifeDays ?? 0) && (!input.requireMealPrep || dish.mealPrepOk);
+    if (result.withinTolerance && prepOk) return assertNoExclusions(result, input);
+    // Bester Ersatz: zuerst haltbar genug, dann kleinste Abweichung
+    const bestPrepOk = best ? best.dish.shelfLifeDays >= (input.minShelfLifeDays ?? 0) && (!input.requireMealPrep || best.dish.mealPrepOk) : false;
+    if (!best || (prepOk && !bestPrepOk) || (prepOk === bestPrepOk && score(deviation) < score(best.deviation))) best = result;
   }
   return assertNoExclusions(best!, input);
 }
