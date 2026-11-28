@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { formatDate, formatTime } from "@/domain/format";
-import { MUSCLE_GROUPS, SESSION_STATUS_LABELS } from "@/domain/types";
+import { DEVICE_BRANDS, MUSCLE_GROUPS, SESSION_STATUS_LABELS } from "@/domain/types";
 import type { FitnessDB } from "../db";
 import { nowIso } from "../db";
 import { describeBasis } from "@/domain/weightBasis";
@@ -28,7 +28,7 @@ const deviceImage = z.discriminatedUnion("kind", [
 
 const device = z.object({
   id: z.string().min(1),
-  brand: z.literal("Cybex"),
+  brand: z.enum(DEVICE_BRANDS),
   name: z.string().min(1),
   model: z.string().optional(),
   series: z.string().optional(),
@@ -56,6 +56,7 @@ const exercise = z.object({
   variantLabel: z.string().optional(),
   description: z.string().optional(),
   illustrationKey: z.string().optional(),
+  cues: z.array(z.string()).optional(),
   isSeed: z.boolean(),
   archivedAt: iso.optional(),
   createdAt: iso,
@@ -113,6 +114,7 @@ const session = z.object({
   notes: z.string(),
   restTimer: z.object({ endsAt: z.number(), durationSec: z.number() }).optional(),
   editedAt: iso.optional(),
+  phase: z.enum(["einstieg", "normal", "deload"]).optional(),
   createdAt: iso,
   updatedAt: iso,
 });
@@ -176,6 +178,7 @@ const setEntry = z.object({
   reps: z.number().int().min(0).max(1000).nullable(),
   completed: z.boolean(),
   isWarmup: z.boolean(),
+  rir: z.number().int().min(0).max(5).optional(),
   note: z.string().optional(),
   weightBasis,
   createdAt: iso,
@@ -189,6 +192,10 @@ const settings = z.object({
   defaultRestSeconds: z.number().int().min(0),
   includeWarmupInVolume: z.boolean(),
   lastBackupAt: iso.optional(),
+  weekPlan: z.array(z.enum(["A", "B", "cardio", "frei"])).length(7).optional(),
+  programStartDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  deloadAfterWeeks: z.number().int().min(4).max(12).optional(),
+  defaultIncrementKg: z.number().positive().max(50).optional(),
   updatedAt: iso,
 });
 

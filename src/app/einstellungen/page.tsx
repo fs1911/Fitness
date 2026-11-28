@@ -1,6 +1,7 @@
 "use client";
 import { Download, FileJson, FileSpreadsheet, HardDrive, Upload } from "lucide-react";
 import * as React from "react";
+import { ProgramSettings } from "@/components/ProgramSettings";
 import { Button } from "@/components/ui/button";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm";
@@ -67,6 +68,9 @@ export default function SettingsPage() {
   return (
     <div>
       <h1 className="mb-3 text-2xl font-semibold">Einstellungen</h1>
+
+      <SectionTitle>Programm</SectionTitle>
+      <ProgramSettings settings={settings} />
 
       <SectionTitle>Training</SectionTitle>
       <Card className="space-y-3">

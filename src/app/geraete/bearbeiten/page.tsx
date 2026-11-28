@@ -16,7 +16,10 @@ import type { DeviceInput } from "@/data/repositories/devices";
 import { formatKg } from "@/domain/format";
 import { parseWeight } from "@/domain/parse";
 import {
+  DEVICE_BRANDS,
+  DEVICE_BRAND_LABELS,
   LOADING_TYPE_LABELS,
+  type DeviceBrand,
   MUSCLE_GROUPS,
   MUSCLE_GROUP_LABELS,
   type Device,
@@ -54,6 +57,7 @@ function DeviceForm({ device }: { device?: Device }) {
   const [model, setModel] = React.useState(device?.model ?? "");
   const [series, setSeries] = React.useState(device?.series ?? "");
   const [mg, setMg] = React.useState<MuscleGroup>(device?.muscleGroup ?? "brust");
+  const [brand, setBrand] = React.useState<DeviceBrand>(device?.brand ?? "Cybex");
   const [loading, setLoading] = React.useState<LoadingType>(device?.loadingType ?? "selectorized");
   const [description, setDescription] = React.useState(device?.description ?? "");
   const [increment, setIncrement] = React.useState(numStr(device?.weightIncrementKg));
@@ -88,6 +92,7 @@ function DeviceForm({ device }: { device?: Device }) {
         model,
         series,
         muscleGroup: mg,
+        brand,
         loadingType: loading,
         description,
         weightIncrementKg: parseOptional("Gewichtsabstufung", increment),
@@ -135,7 +140,15 @@ function DeviceForm({ device }: { device?: Device }) {
             <Input id="d-series" value={series} placeholder="optional" onChange={(e) => setSeries(e.target.value)} />
           </Field>
         </div>
-        <p className="text-xs text-muted">Marke: Cybex</p>
+        <Field label="Marke" htmlFor="d-brand">
+          <Select id="d-brand" value={brand} onChange={(e) => setBrand(e.target.value as DeviceBrand)}>
+            {DEVICE_BRANDS.map((b) => (
+              <option key={b} value={b}>
+                {DEVICE_BRAND_LABELS[b]}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <div className="grid grid-cols-2 gap-2">
           <Field label="Muskelgruppe" htmlFor="d-mg">
             <Select id="d-mg" value={mg} onChange={(e) => setMg(e.target.value as MuscleGroup)}>

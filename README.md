@@ -2,8 +2,8 @@
 
 Mobile-first Web-App für persönliches Krafttraining mit genau zwei Einheiten:
 
-- **Training A – Oberkörper und Bauch:** Brust, Rücken, Schultern, Bizeps, Trizeps, Bauch
-- **Training B – Beine und Bauch:** Beine, Bauch
+- **Training A – Oberkörper:** Brust, Rücken, Schultern, Nacken, Bizeps, Trizeps
+- **Training B – Beine und Bauch:** Beine, Rückenstrecker, Bauch
 
 Trainings durchführen, Sätze erfassen, automatisch speichern, Fortschritt pro Übung und Gerät verfolgen. Oberfläche auf Deutsch (Schweizer Schreibweise), Dark Mode als Standard.
 
@@ -39,6 +39,16 @@ npm run lint         # ESLint
 npm test             # Vitest: Domänenlogik + Datenschicht (fake-indexeddb)
 npm run build && npm run test:e2e   # Playwright gegen den statischen Build
 ```
+
+## Trainingsprogramm (4 Tage)
+
+- **Wochenplan** (Einstellungen → Programm, frei änderbar): Mo A, Di B, Mi Zone-2-Cardio optional, Do A, Fr B, Sa/So frei. Die Startseite schlägt das Training des Tages vor; A oder B lässt sich jederzeit frei starten.
+- **Vorlagen** gemäss `src/data/seed/planV2.ts` (Reihenfolge, Sätze, Wiederholungsbereich, Pause). Die Migration `migration:plan-v2` baut bestehende Vorlagen um: gleiche Übungen behalten ihre IDs und damit ihre Historie, eigene Übungen bleiben am Ende erhalten, eine bewusst gewählte Variante (z. B. Latzug am Kabel) bleibt Standard. Neue Geräte ohne bekannte Marke tragen „Marke noch nicht hinterlegt“.
+- **Satz-Log:** Gewicht (kg), Wiederholungen, RIR (Wiederholungen im Tank, 0–5), Notiz, Aufwärmsatz.
+- **Doppelte Progression** (`src/domain/program.ts`): Haben in der letzten Durchführung alle Arbeitssätze die obere Wiederholungszahl erreicht, schlägt die Übungskarte die nächste Gewichtsstufe vor (Abstufung des Geräts, sonst Standard-Stufe aus den Einstellungen). Sonst: Gewicht halten, Wiederholungen steigern.
+- **Programmphasen:** Programmstart in den Einstellungen (bei der Umstellung = Tag der Umstellung). Wochen 1–2 und Deload-Wochen mit je einem Satz weniger; Deload nach 6–8 Wochen (Standard 7) mit Hinweis auf ca. 10 % weniger Gewicht und Erinnerung eine Woche vorher.
+- **Übungsbibliothek** (Trainingsplan → Übungsbibliothek): Grundregeln (Tempo 2-1-3, Drehachse, RIR), Ausführungshinweise je Übung, persönliche Geräteeinstellungen.
+- **Auswertung** (Fortschritt): Arbeitssätze und Volumen pro Muskelgruppe für diese/letzte Woche, Streak (Wochen in Folge mit allen geplanten Trainings), Verlauf und Bestwerte pro Übung.
 
 ## Architektur
 

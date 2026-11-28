@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import * as React from "react";
 import { DeviceImage } from "@/components/DeviceImage";
 import { VolumeChart, WeightChart } from "@/components/progress/ProgressCharts";
+import { WeeklyOverview } from "@/components/progress/WeeklyOverview";
 import { Card, EmptyState, SectionTitle } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
@@ -80,6 +81,7 @@ function Progress() {
     return (
       <div>
         <h1 className="mb-3 text-2xl font-semibold">Fortschritt</h1>
+        <WeeklyOverview />
         <EmptyState title="Noch keine Daten">
           Sobald du ein Training mit abgeschlossenen Sätzen beendest, erscheint hier deine Entwicklung pro Übung und
           Gerät. Es werden keine Beispieldaten erzeugt.
@@ -104,6 +106,7 @@ function Progress() {
   return (
     <div>
       <h1 className="mb-3 text-2xl font-semibold">Fortschritt</h1>
+      <WeeklyOverview />
 
       <Field label="Übung" htmlFor="exercise-select">
         <Select

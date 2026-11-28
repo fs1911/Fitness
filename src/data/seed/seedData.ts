@@ -1,4 +1,4 @@
-import type { LoadingType, MuscleGroup } from "@/domain/types";
+import type { DeviceBrand, LoadingType, MuscleGroup } from "@/domain/types";
 
 /**
  * Vorbereitete Gerätekategorien. Bewusst OHNE Modell- oder Seriennummern:
@@ -12,6 +12,8 @@ export interface SeedDevice {
   illustrationKey: string;
   description: string;
   weightIncrementKg?: number;
+  /** Standard „Cybex“. „Offen“, wenn nicht bekannt ist, ob Cybex oder Life Fitness. */
+  brand?: DeviceBrand;
 }
 
 export interface SeedExercise {
@@ -150,6 +152,42 @@ export const SEED_DEVICES: SeedDevice[] = [
       "Kombimaschine mit Gewichtsblock für Adduktoren (Beine zusammendrücken) und Abduktoren (Beine auseinanderdrücken). Beide Übungen führen getrennte Historien und Einstellungen.",
   },
   {
+    id: "dev-lateral-raise",
+    name: "Seitheben-Maschine",
+    brand: "Offen",
+    muscleGroup: "schultern",
+    loadingType: "selectorized",
+    illustrationKey: "lateral-raise",
+    description: "Seitheben an der Maschine mit Gewichtsblock (Cybex oder Life Fitness – Marke beim Gerät ergänzen).",
+  },
+  {
+    id: "dev-triceps-pushdown",
+    name: "Kabelzug – Trizeps-Pushdown",
+    brand: "Offen",
+    muscleGroup: "trizeps",
+    loadingType: "selectorized",
+    illustrationKey: "triceps-pushdown",
+    description: "Kabelzug mit Gewichtsblock, Seil oder Stange von oben.",
+  },
+  {
+    id: "dev-neck-shrug",
+    name: "Nacken-Maschine / Shrug",
+    brand: "Offen",
+    muscleGroup: "nacken",
+    loadingType: "selectorized",
+    illustrationKey: "neck-shrug",
+    description: "Nacken-Maschine oder Shrug-Station mit Gewichtsblock. Sehr leicht beginnen.",
+  },
+  {
+    id: "dev-back-extension",
+    name: "Rückenstrecker-Maschine",
+    brand: "Offen",
+    muscleGroup: "ruecken",
+    loadingType: "selectorized",
+    illustrationKey: "back-extension",
+    description: "Rückenstrecker an der Maschine mit Gewichtsblock (unterer Rücken).",
+  },
+  {
     id: "dev-calf",
     name: "Cybex Wadenmaschine",
     muscleGroup: "beine",
@@ -231,6 +269,15 @@ export const SEED_EXERCISES: SeedExercise[] = [
     deviceId: "dev-hip-add-abd",
     description: "Beine gegen den Widerstand auseinanderdrücken.",
   },
+  { id: "ex-lateral-raise", name: "Seitheben", muscleGroup: "schultern", deviceId: "dev-lateral-raise" },
+  {
+    id: "ex-triceps-pushdown",
+    name: "Trizeps-Pushdown (Kabel)",
+    muscleGroup: "trizeps",
+    deviceId: "dev-triceps-pushdown",
+  },
+  { id: "ex-neck-shrug", name: "Nacken / Shrug", muscleGroup: "nacken", deviceId: "dev-neck-shrug" },
+  { id: "ex-back-extension", name: "Rückenstrecker", muscleGroup: "ruecken", deviceId: "dev-back-extension" },
   { id: "ex-calf-raise", name: "Wadenheben", muscleGroup: "beine", deviceId: "dev-calf" },
 ];
 

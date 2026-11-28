@@ -1,6 +1,17 @@
 import { DEFAULT_PLATES_KG } from "@/domain/plates";
 import { SPLIT_MUSCLE_GROUPS, type TemplateSlot, type WorkoutTemplate } from "@/domain/types";
 import { type FitnessDB, newId, nowIso } from "../db";
+import { DEFAULT_DELOAD_AFTER_WEEKS, DEFAULT_WEEK_PLAN } from "@/domain/program";
+import { toDateInputValue } from "@/domain/format";
+import type { Device } from "@/domain/types";
+import {
+  EXERCISE_CUES,
+  PLAN_V2_A,
+  PLAN_V2_B,
+  TEMPLATE_A_DESCRIPTION_V2,
+  TEMPLATE_B_DESCRIPTION_V2,
+  type PlanSlot,
+} from "./planV2";
 import {
   SEED_DEFAULT_TARGET,
   SEED_DEVICES,
@@ -18,6 +29,7 @@ export const MIGRATION_SHOULDERS = "migration:shoulders-v1";
 export const MIGRATION_HIP = "migration:hip-add-abd-v1";
 export const MIGRATION_HIP_LABELS = "migration:hip-labels-v1";
 export const MIGRATION_LAT_VARIANTS = "migration:lat-variants-v1";
+export const MIGRATION_PLAN_V2 = "migration:plan-v2";
 
 /** Frühere Seed-Namen → nur diese werden automatisch umbenannt. */
 const HIP_LABEL_UPDATES = [
@@ -65,7 +77,7 @@ async function seedInitial(db: FitnessDB): Promise<boolean> {
       await db.devices.bulkPut(
         SEED_DEVICES.map((d) => ({
           id: d.id,
-          brand: "Cybex" as const,
+          brand: d.brand ?? "Cybex",
           name: d.name,
           muscleGroup: d.muscleGroup,
           loadingType: d.loadingType,
@@ -179,6 +191,7 @@ export async function applyMigrations(db: FitnessDB): Promise<void> {
   await applyAdditions(db);
   await applyHipLabels(db);
   await applyLatVariants(db);
+  await applyPlanV2(db);
 }
 
 /**
@@ -218,7 +231,7 @@ async function applyAdditions(db: FitnessDB): Promise<void> {
           if (await db.devices.get(d.id)) continue;
           await db.devices.add({
             id: d.id,
-            brand: "Cybex",
+            brand: d.brand ?? "Cybex",
             name: d.name,
             muscleGroup: d.muscleGroup,
             loadingType: d.loadingType,
@@ -325,6 +338,124 @@ async function applyLatVariants(db: FitnessDB): Promise<void> {
       }
 
       await db.meta.put({ key: MIGRATION_LAT_VARIANTS, value: now });
+    },
+  );
+}
+
+function deviceFromSeed(id: string, now: string): Device {
+  const d = SEED_DEVICES.find((x) => x.id === id)!;
+  return {
+    id: d.id,
+    brand: d.brand ?? "Cybex",
+    name: d.name,
+    muscleGroup: d.muscleGroup,
+    loadingType: d.loadingType,
+    description: d.description,
+    illustrationKey: d.illustrationKey,
+    weightIncrementKg: d.weightIncrementKg,
+    image: { kind: "illustration" },
+    isSeed: true,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+/**
+ * 4-Tage-Plan: baut die Vorlagen A und B auf Reihenfolge, Sätze, Wiederholungen und
+ * Pausen aus `planV2.ts` um. Gleiche Übungen behalten ihre IDs (und damit ihre Historie),
+ * neue Geräte/Übungen werden ergänzt. Vom Nutzer angelegte Übungen bleiben am Ende erhalten,
+ * eine bewusst gewählte Variante (z. B. Latzug am Kabel als Standard) ebenfalls.
+ * Ergänzt ausserdem Ausführungshinweise, Wochenplan und Programmstart.
+ */
+async function applyPlanV2(db: FitnessDB): Promise<void> {
+  await db.transaction(
+    "rw",
+    [db.meta, db.devices, db.exercises, db.templates, db.templateSlots, db.settings],
+    async () => {
+      if (await db.meta.get(MIGRATION_PLAN_V2)) return;
+      const now = nowIso();
+      const plans: [string, PlanSlot[], string][] = [
+        [TEMPLATE_A_ID, PLAN_V2_A, TEMPLATE_A_DESCRIPTION_V2],
+        [TEMPLATE_B_ID, PLAN_V2_B, TEMPLATE_B_DESCRIPTION_V2],
+      ];
+
+      // Geräte und Übungen ergänzen
+      const neededExercises = new Set(plans.flatMap(([, p]) => p.flatMap((x) => [x.exerciseId, ...(x.alternativeExerciseIds ?? [])])));
+      for (const exId of neededExercises) {
+        if (await db.exercises.get(exId)) continue;
+        const e = SEED_EXERCISES.find((x) => x.id === exId)!;
+        if (!(await db.devices.get(e.deviceId))) await db.devices.add(deviceFromSeed(e.deviceId, now));
+        await db.exercises.add({ ...e, isSeed: true, createdAt: now, updatedAt: now });
+      }
+
+      // Ausführungshinweise (nur wo noch keine vorhanden sind)
+      for (const [exId, cues] of Object.entries(EXERCISE_CUES)) {
+        const ex = await db.exercises.get(exId);
+        if (ex && !ex.cues?.length) await db.exercises.update(exId, { cues, updatedAt: now });
+      }
+
+      for (const [tplId, plan, description] of plans) {
+        const tpl = await db.templates.get(tplId);
+        if (!tpl) continue;
+        await db.templates.update(tplId, {
+          allowedMuscleGroups: SPLIT_MUSCLE_GROUPS[tpl.split],
+          description,
+          // Bauch ist im 4-Tage-Plan nur noch in B
+          ...(tpl.name === "Training A – Oberkörper und Bauch" ? { name: "Training A – Oberkörper" } : {}),
+          updatedAt: now,
+        });
+        const existing = await db.templateSlots.where("templateId").equals(tplId).sortBy("order");
+        const used = new Set<string>();
+        const ordered: TemplateSlot[] = [];
+        for (const p of plan) {
+          const variants = [p.exerciseId, ...(p.alternativeExerciseIds ?? [])];
+          const match = existing.find((s) => !used.has(s.id) && variants.includes(s.exerciseId));
+          // Bewusst gewählte Variante behalten, wenn die Position schon vorher eine Variantenwahl hatte
+          const keepUserDefault = match && match.exerciseId !== p.exerciseId && match.alternativeExerciseIds.includes(p.exerciseId);
+          const exerciseId = keepUserDefault ? match!.exerciseId : p.exerciseId;
+          const alternatives = [...new Set([...variants, ...(match?.alternativeExerciseIds ?? [])])].filter((id) => id !== exerciseId);
+          const base = {
+            templateId: tplId,
+            label: p.label ?? match?.label,
+            exerciseId,
+            alternativeExerciseIds: alternatives,
+            targetSets: p.sets,
+            targetRepsMin: p.repsMin,
+            targetRepsMax: p.repsMax,
+            restSeconds: p.restSeconds,
+            active: true,
+            updatedAt: now,
+          };
+          if (match) {
+            used.add(match.id);
+            ordered.push({ ...match, ...base, order: 0 });
+          } else {
+            const id = (await db.templateSlots.get(p.id)) ? newId() : p.id;
+            ordered.push({ ...base, id, order: 0, createdAt: now });
+          }
+        }
+        // Eigene (nicht vorbereitete) Übungen des Nutzers am Ende behalten
+        for (const s of existing) {
+          if (used.has(s.id)) continue;
+          const ex = await db.exercises.get(s.exerciseId);
+          if (ex && !ex.isSeed) ordered.push(s);
+          else await db.templateSlots.delete(s.id);
+        }
+        await db.templateSlots.bulkPut(ordered.map((s, i) => ({ ...s, order: i })));
+      }
+
+      const settings = await db.settings.get("user");
+      if (settings) {
+        await db.settings.update("user", {
+          weekPlan: settings.weekPlan ?? DEFAULT_WEEK_PLAN,
+          programStartDate: settings.programStartDate ?? toDateInputValue(new Date()),
+          deloadAfterWeeks: settings.deloadAfterWeeks ?? DEFAULT_DELOAD_AFTER_WEEKS,
+          defaultIncrementKg: settings.defaultIncrementKg ?? 5,
+          updatedAt: now,
+        });
+      }
+
+      await db.meta.put({ key: MIGRATION_PLAN_V2, value: now });
     },
   );
 }

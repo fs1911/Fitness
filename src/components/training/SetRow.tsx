@@ -37,6 +37,7 @@ export function SetRow({
   const basis = set.weightBasis;
   const [weightStr, setWeightStr] = React.useState(() => weightToInput(weightFieldValue(set)));
   const [repsStr, setRepsStr] = React.useState(() => (set.reps === null ? "" : String(set.reps)));
+  const [rirStr, setRirStr] = React.useState(() => (set.rir === undefined ? "" : String(set.rir)));
   const [noteOpen, setNoteOpen] = React.useState(!!set.note);
   const [noteStr, setNoteStr] = React.useState(set.note ?? "");
   const [error, setError] = React.useState<string | null>(null);
@@ -172,7 +173,7 @@ export function SetRow({
           )}
         </div>
 
-        <div className="w-20 shrink-0">
+        <div className="w-16 shrink-0">
           <label htmlFor={repsId} className="mb-0.5 block text-xs text-muted">
             Wdh.
           </label>
@@ -193,6 +194,32 @@ export function SetRow({
               scheduleSave({ reps: e.target.value });
             }}
           />
+        </div>
+
+        <div className="w-14 shrink-0">
+          <label htmlFor={`rir-${set.id}`} className="mb-0.5 block text-xs text-muted" title="Wiederholungen im Tank">
+            RIR
+          </label>
+          <Input
+            id={`rir-${set.id}`}
+            inputMode="numeric"
+            pattern="[0-9]*"
+            autoComplete="off"
+            className="tabular px-2 text-center text-lg"
+            value={rirStr}
+            placeholder="–"
+            aria-describedby={`rir-hint-${set.id}`}
+            onChange={(e) => {
+              const v = e.target.value.trim();
+              setRirStr(v);
+              if (v === "") return void save({ rir: undefined });
+              if (!/^[0-5]$/.test(v)) return setError("RIR: ganze Zahl von 0 bis 5.");
+              void save({ rir: Number(v) });
+            }}
+          />
+          <span id={`rir-hint-${set.id}`} className="sr-only">
+            Wiederholungen im Tank, 0 bis 5
+          </span>
         </div>
 
         <Button

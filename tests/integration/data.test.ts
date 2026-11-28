@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { freshRepos, logSet, sessionExerciseFor } from "../helpers";
-import { ensureSeeded, MIGRATION_HIP, MIGRATION_HIP_LABELS, MIGRATION_LAT_VARIANTS, MIGRATION_SHOULDERS, TEMPLATE_A_ID, TEMPLATE_B_ID } from "@/data/seed/seed";
+import { freshRepos, logSet, sessionExerciseFor, setNormalPhase } from "../helpers";
+import { ensureSeeded, MIGRATION_HIP, MIGRATION_HIP_LABELS, MIGRATION_LAT_VARIANTS, MIGRATION_PLAN_V2, MIGRATION_SHOULDERS, TEMPLATE_A_ID, TEMPLATE_B_ID } from "@/data/seed/seed";
 import { SEED_DEVICES } from "@/data/seed/seedData";
 import { ActiveSessionExistsError, SetsWouldBeLostError } from "@/data/repositories/sessions";
 import { computeVolume } from "@/domain/metrics";
@@ -10,21 +10,24 @@ import { FitnessDB } from "@/data/db";
 import { createRepositories } from "@/data";
 
 describe("Vorbereitete Daten beim ersten Start", () => {
-  it("alle 16 vorbereiteten Geräte sind vorhanden, ohne erfundene Modellnummern", async () => {
+  it("alle 20 vorbereiteten Geräte sind vorhanden, ohne erfundene Modellnummern", async () => {
     const r = await freshRepos();
     const devices = await r.devices.list();
-    expect(devices).toHaveLength(16);
+    expect(devices).toHaveLength(20);
     for (const d of SEED_DEVICES) expect(devices.find((x) => x.id === d.id)).toBeTruthy();
-    expect(devices.every((d) => d.brand === "Cybex" && d.model === undefined && d.series === undefined)).toBe(true);
+    expect(devices.every((d) => d.model === undefined && d.series === undefined)).toBe(true);
+    // Bekannte Cybex-Geräte als Cybex, neue Geräte ohne geratene Marke
+    expect((await r.devices.get("dev-chest-press"))!.brand).toBe("Cybex");
+    expect((await r.devices.get("dev-lateral-raise"))!.brand).toBe("Offen");
     // Jedes Gerät hat eine eigene Illustration – nicht dasselbe Bild für alle.
-    expect(new Set(devices.map((d) => d.illustrationKey)).size).toBe(16);
+    expect(new Set(devices.map((d) => d.illustrationKey)).size).toBe(20);
   });
 
   it("Seed ist idempotent", async () => {
     const r = await freshRepos();
     const { ensureSeeded } = await import("@/data/seed/seed");
     expect(await ensureSeeded(r.db)).toBe(false);
-    expect(await r.db.devices.count()).toBe(16);
+    expect(await r.db.devices.count()).toBe(20);
   });
 
   it("alle Übungen in Training A und B besitzen eine gültige Gerätezuordnung und passende Muskelgruppen", async () => {
@@ -42,31 +45,44 @@ describe("Vorbereitete Daten beim ersten Start", () => {
     }
   });
 
-  it("Training A hat die vorgegebene Reihenfolge, Training B die Beinpresse mit Alternative", async () => {
+  it("Training A und B folgen dem 4-Tage-Plan (Reihenfolge, Sätze, Wdh., Pausen)", async () => {
     const r = await freshRepos();
     const a = await r.templates.slots(TEMPLATE_A_ID);
-    expect(a.map((s) => s.exerciseId)).toEqual([
-      "ex-chest-press",
-      "ex-butterfly",
-      "ex-lat-pulldown",
-      "ex-row",
-      "ex-reverse-butterfly",
-      "ex-shoulder-press",
-      "ex-biceps-curl",
-      "ex-triceps-extension",
-      "ex-crunch",
+    expect(a.map((s) => [s.exerciseId, s.targetSets, s.targetRepsMin, s.targetRepsMax, s.restSeconds])).toEqual([
+      ["ex-chest-press", 3, 6, 10, 150],
+      ["ex-lat-pulldown", 3, 8, 12, 120],
+      ["ex-row", 3, 8, 12, 120],
+      ["ex-shoulder-press", 3, 8, 12, 120],
+      ["ex-butterfly", 2, 12, 15, 90],
+      ["ex-lateral-raise", 3, 12, 15, 90],
+      ["ex-reverse-butterfly", 2, 12, 15, 90],
+      ["ex-biceps-curl", 3, 10, 12, 90],
+      ["ex-triceps-pushdown", 3, 10, 12, 90],
+      ["ex-neck-shrug", 2, 12, 15, 60],
     ]);
+    expect(a[1].alternativeExerciseIds).toEqual(["ex-lat-cable"]);
+    expect(a[8].alternativeExerciseIds).toEqual(["ex-triceps-extension"]);
     const b = await r.templates.slots(TEMPLATE_B_ID);
-    expect(b[0].exerciseId).toBe("ex-leg-press-stack");
     expect(b[0].alternativeExerciseIds).toEqual(["ex-leg-press-plates"]);
-    expect(b.map((s) => s.exerciseId).slice(1)).toEqual([
-      "ex-leg-extension",
-      "ex-leg-curl",
-      "ex-hip-adduction",
-      "ex-hip-abduction",
-      "ex-calf-raise",
-      "ex-crunch",
+    expect(b.map((s) => [s.exerciseId, s.targetSets, s.targetRepsMin, s.targetRepsMax, s.restSeconds])).toEqual([
+      ["ex-leg-press-stack", 4, 8, 12, 150],
+      ["ex-leg-curl", 3, 8, 12, 120],
+      ["ex-leg-extension", 3, 10, 15, 90],
+      ["ex-hip-abduction", 2, 12, 15, 60],
+      ["ex-hip-adduction", 2, 12, 15, 60],
+      ["ex-back-extension", 2, 10, 12, 90],
+      ["ex-calf-raise", 4, 10, 15, 60],
+      ["ex-crunch", 3, 12, 15, 60],
     ]);
+  });
+
+  it("Ausführungshinweise, Wochenplan und Programmstart sind gesetzt", async () => {
+    const r = await freshRepos();
+    expect((await r.exercises.get("ex-chest-press"))!.cues!.length).toBeGreaterThan(0);
+    const settings = await r.settings.get();
+    expect(settings.weekPlan).toEqual(["frei", "A", "B", "cardio", "A", "B", "frei"]);
+    expect(settings.programStartDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(settings.deloadAfterWeeks).toBe(7);
   });
 });
 
@@ -164,8 +180,8 @@ describe("Trainingsvorlagen", () => {
     expect((await r.db.templateSlots.get(slot.id))!.targetSets).toBe(5);
     await r.templates.removeSlot(slot.id);
     slots = await r.templates.slots(TEMPLATE_A_ID);
-    expect(slots).toHaveLength(9);
-    expect(slots.map((s) => s.order)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(slots).toHaveLength(10);
+    expect(slots.map((s) => s.order)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
 
   it("verhindert Übungen fremder Muskelgruppen (verbindlicher Split)", async () => {
@@ -200,8 +216,9 @@ describe("Training durchführen", () => {
     const r = await freshRepos();
     const s = await r.sessions.start(TEMPLATE_A_ID);
     const ses = await r.sessions.exercises(s.id);
-    expect(ses).toHaveLength(9);
-    expect((await r.sessions.sets(s.id)).length).toBe(27); // 9 × 3 leere Satzzeilen
+    expect(ses).toHaveLength(10);
+    const expected = (await r.templates.slots(TEMPLATE_A_ID)).reduce((n, x) => n + Math.max(1, x.targetSets - 1), 0);
+    expect((await r.sessions.sets(s.id)).length).toBe(expected); // Einstiegswoche: je 1 Satz weniger
     await logSet(r, ses[0].id, 0, 42.5, 10);
     await logSet(r, ses[0].id, 1, 42.5, 9);
 
@@ -254,6 +271,7 @@ describe("Training durchführen", () => {
 
   it("vorherigen Satz übernehmen und Sätze hinzufügen/entfernen", async () => {
     const r = await freshRepos();
+    await setNormalPhase(r);
     const s = await r.sessions.start(TEMPLATE_A_ID);
     const se = (await r.sessions.exercises(s.id))[0];
     await logSet(r, se.id, 0, 50, 10);
@@ -296,6 +314,7 @@ describe("Letzte Werte", () => {
   it("Bauchübung zeigt ihre letzten Werte unabhängig von Training A oder B", async () => {
     const r = await freshRepos();
     const a = await r.sessions.start(TEMPLATE_A_ID);
+    await r.sessions.addExercise(a.id, "ex-crunch"); // Bauch ist im neuen Plan nur in B – manuell in A ergänzt
     await logSet(r, (await sessionExerciseFor(r, a.id, "ex-crunch")).id, 0, 30, 15);
     await r.sessions.complete(a.id);
     const b = await r.sessions.start(TEMPLATE_B_ID);
@@ -306,6 +325,7 @@ describe("Letzte Werte", () => {
     await logSet(r, crunchB.id, 0, 35, 12);
     await r.sessions.complete(b.id);
     const a2 = await r.sessions.start(TEMPLATE_A_ID);
+    await r.sessions.addExercise(a2.id, "ex-crunch");
     const lastInA = await r.sessions.lastPerformance("ex-crunch", "dev-abdominal", a2.id);
     expect(lastInA?.session.split).toBe("B");
     expect(lastInA?.sets[0].weightKg).toBe(35);
@@ -557,7 +577,7 @@ describe("Schultern (Migration bestehender Installationen)", () => {
     expect((await r.templates.get(TEMPLATE_A_ID))!.allowedMuscleGroups).toContain("schultern");
     const ids = (await r.templates.slots(TEMPLATE_A_ID)).map((x) => x.exerciseId);
     expect(ids.indexOf("ex-shoulder-press")).toBe(ids.indexOf("ex-reverse-butterfly") + 1);
-    expect((await r.templates.slots(TEMPLATE_A_ID)).map((x) => x.order)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect((await r.templates.slots(TEMPLATE_A_ID)).map((x) => x.order)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
     // Nutzeränderungen bleiben erhalten
     expect((await r.devices.get("dev-chest-press"))!.name).toBe("Meine Brustpresse");
     await ensureSeeded(r.db);
@@ -612,14 +632,15 @@ describe("Adduktoren / Abduktoren (Kombimaschine)", () => {
     const ids = (await r.templates.slots(TEMPLATE_B_ID)).map((x) => x.exerciseId);
     expect(ids).toEqual([
       "ex-leg-press-stack",
-      "ex-leg-extension",
       "ex-leg-curl",
       "ex-hip-adduction",
       "ex-hip-abduction",
+      "ex-leg-extension",
+      "ex-back-extension",
       "ex-calf-raise",
       "ex-crunch",
     ]);
-    expect((await r.templates.slots(TEMPLATE_B_ID)).map((x) => x.order)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect((await r.templates.slots(TEMPLATE_B_ID)).map((x) => x.order)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
   });
 });
 
@@ -767,5 +788,68 @@ describe("Latzug: Pulldown-Maschine oder klassisch am Kabelzug", () => {
     await ensureSeeded(r.db);
     expect((await r.exercises.get("ex-lat-pulldown"))!.name).toBe("Mein Latzug");
     expect((await r.templates.slots(TEMPLATE_A_ID)).some((x) => x.exerciseId.startsWith("ex-lat-"))).toBe(false);
+  });
+});
+
+describe("4-Tage-Plan: Umbau bestehender Installationen", () => {
+  async function v1Install() {
+    const r = await freshRepos();
+    const { SEED_TEMPLATE_A_SLOTS } = await import("@/data/seed/seedData");
+    await r.db.templateSlots.where("templateId").equals(TEMPLATE_A_ID).delete();
+    const now = new Date().toISOString();
+    await r.db.templateSlots.bulkAdd(
+      SEED_TEMPLATE_A_SLOTS.map((x, i) => ({
+        id: x.id,
+        templateId: TEMPLATE_A_ID,
+        order: i,
+        label: x.label,
+        exerciseId: x.exerciseId,
+        alternativeExerciseIds: x.alternativeExerciseIds ?? [],
+        targetSets: 3,
+        targetRepsMin: 10,
+        targetRepsMax: 12,
+        restSeconds: 90,
+        active: true,
+        createdAt: now,
+        updatedAt: now,
+      })),
+    );
+    await r.db.templates.update(TEMPLATE_A_ID, { allowedMuscleGroups: ["brust", "ruecken", "schultern", "bizeps", "trizeps", "bauch"] });
+    await r.db.meta.delete(MIGRATION_PLAN_V2);
+    return r;
+  }
+
+  it("behält Historie, eigene Übungen und bewusst gewählte Varianten", async () => {
+    const r = await v1Install();
+    await setNormalPhase(r);
+    const s = await r.sessions.start(TEMPLATE_A_ID);
+    await logSet(r, (await sessionExerciseFor(r, s.id, "ex-chest-press")).id, 0, 70, 8);
+    await r.sessions.complete(s.id);
+    const custom = await r.exercises.create({ name: "Schrägbank", muscleGroup: "brust", deviceId: "dev-chest-press" });
+    await r.templates.addSlot(TEMPLATE_A_ID, { exerciseId: custom.id, targetSets: 2, targetRepsMin: 8, targetRepsMax: 10 });
+    await r.templates.updateSlot("slot-a-3", { exerciseId: "ex-lat-cable", alternativeExerciseIds: ["ex-lat-pulldown"] });
+
+    await ensureSeeded(r.db);
+    await ensureSeeded(r.db);
+
+    const slots = await r.templates.slots(TEMPLATE_A_ID);
+    expect(slots.map((x) => x.exerciseId)).toEqual([
+      "ex-chest-press",
+      "ex-lat-cable",
+      "ex-row",
+      "ex-shoulder-press",
+      "ex-butterfly",
+      "ex-lateral-raise",
+      "ex-reverse-butterfly",
+      "ex-biceps-curl",
+      "ex-triceps-pushdown",
+      "ex-neck-shrug",
+      custom.id,
+    ]);
+    expect(slots[1].alternativeExerciseIds).toEqual(["ex-lat-pulldown"]);
+    expect(slots[8].alternativeExerciseIds).toEqual(["ex-triceps-extension"]);
+    expect(slots.some((x) => x.exerciseId === "ex-crunch")).toBe(false);
+    expect((await r.templates.get(TEMPLATE_A_ID))!.allowedMuscleGroups).toContain("nacken");
+    expect((await r.progress.seriesForExercise("ex-chest-press"))[0].points[0].topWeight).toBe(70);
   });
 });

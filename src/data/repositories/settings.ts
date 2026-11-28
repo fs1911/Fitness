@@ -17,6 +17,19 @@ export function createSettingsRepository(db: FitnessDB) {
       return (await db.settings.get("user")) ?? DEFAULT_SETTINGS;
     },
     async update(patch: Partial<Omit<UserSettings, "id">>) {
+      if (patch.weekPlan && patch.weekPlan.length !== 7) throw new Error("Wochenplan braucht 7 Tage.");
+      if (patch.programStartDate && !/^\d{4}-\d{2}-\d{2}$/.test(patch.programStartDate)) {
+        throw new Error("Ungültiges Datum.");
+      }
+      if (
+        patch.deloadAfterWeeks !== undefined &&
+        (!Number.isInteger(patch.deloadAfterWeeks) || patch.deloadAfterWeeks < 4 || patch.deloadAfterWeeks > 12)
+      ) {
+        throw new Error("Deload-Rhythmus: 4 bis 12 Wochen.");
+      }
+      if (patch.defaultIncrementKg !== undefined && !(patch.defaultIncrementKg > 0 && patch.defaultIncrementKg <= 50)) {
+        throw new Error("Gewichtsstufe: über 0 bis 50 kg.");
+      }
       if (patch.availablePlatesKg?.some((p) => !Number.isFinite(p) || p <= 0)) {
         throw new Error("Scheibengrössen müssen positive Zahlen sein.");
       }
