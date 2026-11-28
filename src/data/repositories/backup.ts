@@ -2,6 +2,7 @@ import { z } from "zod";
 import { formatDate, formatTime } from "@/domain/format";
 import { DEVICE_BRANDS, MUSCLE_GROUPS, SESSION_STATUS_LABELS } from "@/domain/types";
 import type { FitnessDB } from "../db";
+import { profileSchema } from "./profile";
 import { nowIso } from "../db";
 import { describeBasis } from "@/domain/weightBasis";
 
@@ -222,6 +223,8 @@ export const backupSchema = z
       sets: z.array(setEntry),
       settings: z.array(settings),
       images: z.array(image),
+      // ab Schema mit Ernährungsprofil; ältere Backups enthalten es nicht
+      profile: z.array(profileSchema).optional().default([]),
     }),
   })
   .superRefine((b, ctx) => {
@@ -278,7 +281,7 @@ function csvCell(v: string | number | boolean | null | undefined): string {
 export function createBackupRepository(db: FitnessDB) {
   const repo = {
     async exportBackup(): Promise<Backup> {
-      const [devices, exercises, exerciseSettings, templates, templateSlots, sessions, sessionExercises, sets, settings, images] =
+      const [devices, exercises, exerciseSettings, templates, templateSlots, sessions, sessionExercises, sets, settings, images, profile] =
         await Promise.all([
           db.devices.toArray(),
           db.exercises.toArray(),
@@ -290,6 +293,7 @@ export function createBackupRepository(db: FitnessDB) {
           db.sets.toArray(),
           db.settings.toArray(),
           db.deviceImages.toArray(),
+          db.profile.toArray(),
         ]);
       return {
         app: BACKUP_APP_ID,
@@ -305,6 +309,7 @@ export function createBackupRepository(db: FitnessDB) {
           sessionExercises,
           sets,
           settings,
+          profile,
           images: images.map((i) => ({
             id: i.id,
             mimeType: i.mimeType,
@@ -361,6 +366,7 @@ export function createBackupRepository(db: FitnessDB) {
         await db.sessionExercises.bulkAdd(d.sessionExercises);
         await db.sets.bulkAdd(d.sets);
         await db.settings.bulkAdd(d.settings);
+        await db.profile.bulkAdd(d.profile ?? []);
         await db.deviceImages.bulkAdd(
           d.images.map((i) => ({
             id: i.id,

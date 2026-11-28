@@ -194,3 +194,20 @@ test("Übungsbibliothek und Programmeinstellungen", async ({ page }) => {
   await page.reload();
   await expect(page.getByLabel("Mittwoch")).toHaveValue("frei");
 });
+
+test("Ernährung: Profil erfassen und Zielwerte sehen", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Ernährung" }).click();
+  await expect(page.getByRole("heading", { name: "Ernährung einrichten" })).toBeVisible();
+  await page.getByLabel("Geburtsjahr").fill("1996");
+  await page.getByLabel("Grösse (cm)").fill("180");
+  await page.getByLabel("Gewicht (kg)", { exact: true }).fill("100");
+  await page.getByLabel("Zielgewicht (kg)").fill("85");
+  await page.getByRole("button", { name: /Profil speichern/ }).click();
+  await expect(page.getByRole("heading", { name: "Ernährung", exact: true })).toBeVisible();
+  await expect(page.getByText(/kcal/).first()).toBeVisible();
+  await expect(page.getByText("Mittag · 12:00")).toBeVisible();
+  await expect(page.getByText(/ärztlicher Check/).first()).toBeVisible();
+  await page.getByRole("link", { name: "Mehr" }).click();
+  await expect(page.getByRole("link", { name: /Verlauf/ })).toBeVisible();
+});

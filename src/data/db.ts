@@ -8,6 +8,7 @@ import type {
   SessionExercise,
   SetEntry,
   TemplateSlot,
+  UserProfile,
   UserSettings,
   WorkoutSession,
   WorkoutTemplate,
@@ -27,6 +28,7 @@ export class FitnessDB extends Dexie {
   sets!: EntityTable<SetEntry, "id">;
   settings!: EntityTable<UserSettings, "id">;
   meta!: EntityTable<MetaEntry, "key">;
+  profile!: EntityTable<UserProfile, "id">;
 
   constructor(name = DB_NAME) {
     super(name);
@@ -43,6 +45,8 @@ export class FitnessDB extends Dexie {
       settings: "id",
       meta: "key",
     });
+    // v2: persönliches Profil (Ernährung)
+    this.version(2).stores({ profile: "id" });
   }
 
   get allTables() {
@@ -58,6 +62,7 @@ export class FitnessDB extends Dexie {
       this.sets,
       this.settings,
       this.meta,
+      this.profile,
     ];
   }
 }

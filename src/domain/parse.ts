@@ -53,3 +53,11 @@ export function canCompleteSet(weightKg: number | null, reps: number | null): st
   if (!isValidReps(reps) || reps < 1) return "Mindestens 1 Wiederholung erforderlich.";
   return null;
 }
+
+/** Allgemeine Dezimalzahl ≥ 0 (Komma oder Punkt), ohne Gewichts-Obergrenze. */
+export function parseNumber(input: string): number | null {
+  const t = input.trim().replace(/\s+/g, "").replace(",", ".");
+  if (!/^\d+(\.\d+)?$/.test(t)) return null;
+  const v = Number(t);
+  return Number.isFinite(v) ? v : null;
+}

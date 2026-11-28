@@ -2,6 +2,7 @@
 import { Download, FileJson, FileSpreadsheet, HardDrive, Upload } from "lucide-react";
 import * as React from "react";
 import { ProgramSettings } from "@/components/ProgramSettings";
+import { MedicalNotice } from "@/components/nutrition/MedicalNotice";
 import { Button } from "@/components/ui/button";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm";
@@ -172,6 +173,9 @@ export default function SettingsPage() {
           </div>
         )}
       </Card>
+
+      <SectionTitle>Gesundheit</SectionTitle>
+      <MedicalNotice />
 
       <SectionTitle>Über die App</SectionTitle>
       <Card className="space-y-2 text-sm text-muted">

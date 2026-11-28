@@ -1,5 +1,5 @@
 "use client";
-import { BarChart3, ClipboardList, Dumbbell, History, Home, Settings } from "lucide-react";
+import { BarChart3, ClipboardList, Dumbbell, Home, Menu, Salad, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as React from "react";
@@ -8,16 +8,15 @@ import { ensureSeeded } from "@/data/seed/seed";
 import { cn } from "@/lib/utils";
 
 const NAV = [
-  { href: "/", label: "Start", icon: Home },
-  { href: "/plan/", label: "Trainingsplan", icon: ClipboardList },
-  { href: "/geraete/", label: "Geräte", icon: Dumbbell },
-  { href: "/fortschritt/", label: "Fortschritt", icon: BarChart3 },
-  { href: "/verlauf/", label: "Verlauf", icon: History },
+  { href: "/", label: "Heute", icon: Home, match: ["/"] },
+  { href: "/plan/", label: "Training", icon: ClipboardList, match: ["/plan"] },
+  { href: "/ernaehrung/", label: "Ernährung", icon: Salad, match: ["/ernaehrung"] },
+  { href: "/fortschritt/", label: "Fortschritt", icon: BarChart3, match: ["/fortschritt"] },
+  { href: "/mehr/", label: "Mehr", icon: Menu, match: ["/mehr", "/geraete", "/verlauf", "/einstellungen"] },
 ];
 
-function isActive(pathname: string, href: string) {
-  if (href === "/") return pathname === "/";
-  return pathname.startsWith(href.replace(/\/$/, ""));
+function isActive(pathname: string, match: string[]) {
+  return match.some((m) => (m === "/" ? pathname === "/" : pathname.startsWith(m)));
 }
 
 type InitState = "loading" | "ready" | { error: string };
@@ -101,8 +100,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
         >
           <ul className="mx-auto grid max-w-3xl grid-cols-5">
-            {NAV.map(({ href, label, icon: Icon }) => {
-              const active = isActive(pathname, href);
+            {NAV.map(({ href, label, icon: Icon, match }) => {
+              const active = isActive(pathname, match);
               return (
                 <li key={href}>
                   <Link

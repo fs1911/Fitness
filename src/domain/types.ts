@@ -316,6 +316,39 @@ export interface UserSettings {
   updatedAt: ISODateString;
 }
 
+export type Sex = "m" | "w";
+
+export interface MealSlotSetting {
+  id: "mittag" | "abend";
+  name: string;
+  /** Uhrzeit HH:mm */
+  time: string;
+  /** Anteil an den Tageskalorien in %. */
+  kcalSharePct: number;
+  /** Anteil am Tagesprotein in %. */
+  proteinSharePct: number;
+}
+
+/** Persönliches Profil für Energie- und Makroberechnung (nur lokal bzw. eigene Daten). */
+export interface UserProfile {
+  id: "me";
+  sex: Sex;
+  birthYear: number;
+  heightCm: number;
+  weightKg: number;
+  goalWeightKg: number;
+  /** PAL-Faktor für den Gesamtumsatz. */
+  activityFactor: number;
+  /** Kaloriendefizit in % vom Gesamtumsatz. */
+  deficitPct: number;
+  /** Protein in g pro kg Zielgewicht. */
+  proteinPerKgGoal: number;
+  fatMinG: number;
+  fatMaxG: number;
+  meals: MealSlotSetting[];
+  updatedAt: ISODateString;
+}
+
 export interface MetaEntry {
   key: string;
   value: string;
