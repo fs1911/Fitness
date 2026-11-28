@@ -12,7 +12,7 @@ const NAV = [
   { href: "/plan/", label: "Training", icon: ClipboardList, match: ["/plan"] },
   { href: "/ernaehrung/", label: "Ernährung", icon: Salad, match: ["/ernaehrung"] },
   { href: "/fortschritt/", label: "Fortschritt", icon: BarChart3, match: ["/fortschritt"] },
-  { href: "/mehr/", label: "Mehr", icon: Menu, match: ["/mehr", "/geraete", "/verlauf", "/einstellungen"] },
+  { href: "/mehr/", label: "Mehr", icon: Menu, match: ["/mehr", "/geraete", "/verlauf", "/einstellungen", "/mealprep"] },
 ];
 
 function isActive(pathname: string, match: string[]) {
@@ -61,7 +61,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col">
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-background/95 px-4 backdrop-blur">
+      <header className="sticky top-0 z-30 print:hidden flex h-14 items-center justify-between border-b border-border bg-background/95 px-4 backdrop-blur">
         <Link href="/" className="flex items-center gap-2 font-semibold">
           <span className="inline-flex size-8 items-center justify-center rounded-lg bg-accent text-accent-foreground">
             <Dumbbell className="size-5" aria-hidden />
@@ -97,7 +97,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {!inTraining && (
         <nav
           aria-label="Hauptnavigation"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur print:hidden"
         >
           <ul className="mx-auto grid max-w-3xl grid-cols-5">
             {NAV.map(({ href, label, icon: Icon, match }) => {

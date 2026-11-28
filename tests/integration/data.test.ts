@@ -984,3 +984,64 @@ describe("Ernährung: Zutaten, Lieblingsliste, Ausschlüsse, Tagesplan", () => {
     expect((await target.food.ingredients()).length).toBeGreaterThan(35);
   });
 });
+
+describe("Meal-Prep-Wochenplan", () => {
+  const profileInput = {
+    sex: "m" as const,
+    birthYear: 1996,
+    heightCm: 180,
+    weightKg: 100,
+    goalWeightKg: 85,
+    activityFactor: 1.45,
+    deficitPct: 20,
+    proteinPerKgGoal: 2,
+    fatMinG: 70,
+    fatMaxG: 90,
+    meals: [
+      { id: "mittag" as const, name: "Mittag", time: "12:00", kcalSharePct: 55, proteinSharePct: 48 },
+      { id: "abend" as const, name: "Abend", time: "19:00", kcalSharePct: 45, proteinSharePct: 52 },
+    ],
+  };
+  const WEEK = "2026-11-29";
+
+  it("plant Mo–Fr, keine Mahlzeiten an Freestyle-Tagen, gleiches Gericht pro Kochsession", async () => {
+    const { planWeek, loadWeek } = await import("@/data/mealPrepService");
+    const r = await freshRepos();
+    await r.profile.save(profileInput);
+    await planWeek(r, WEEK, 11);
+    const w = await loadWeek(r, WEEK);
+    expect(new Set(w.meals.map((m) => m.date))).toEqual(new Set(["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]));
+    expect(w.meals.some((m) => w.freestyle.includes(m.date))).toBe(false);
+    const mo = w.meals.find((m) => m.date === "2026-11-30" && m.slot === "mittag")!;
+    const di = w.meals.find((m) => m.date === "2026-12-01" && m.slot === "mittag")!;
+    expect(mo.dish.id).toBe(di.dish.id);
+    // vorgekocht für 2 Tage: muss mindestens 2 Tage halten und meal-prep-tauglich sein
+    expect(mo.dish.shelfLifeDays).toBeGreaterThanOrEqual(2);
+    expect(mo.dish.mealPrepOk).toBe(true);
+    // Abend standardmässig aus der Vorlage
+    expect(w.meals.find((m) => m.slot === "abend")!.dish.source).toBe("vorlage");
+  });
+
+  it("gesperrte Gerichte bleiben beim Neuplanen erhalten", async () => {
+    const { planWeek, loadWeek } = await import("@/data/mealPrepService");
+    const r = await freshRepos();
+    await r.profile.save(profileInput);
+    await planWeek(r, WEEK, 3);
+    const before = (await r.food.planEntry("2026-12-04", "mittag"))!;
+    await r.food.setLocked("2026-12-04", "mittag", true);
+    await planWeek(r, WEEK, 99);
+    expect((await r.food.planEntry("2026-12-04", "mittag"))!.dishId).toBe(before.dishId);
+    expect((await loadWeek(r, WEEK)).locked.has("2026-12-04|mittag")).toBe(true);
+  });
+
+  it("Rhythmus-Validierung und Freestyle-Log", async () => {
+    const { saveFreestyle } = await import("@/data/mealPrepService");
+    const r = await freshRepos();
+    await expect(
+      r.settings.update({ prepSessions: [{ cookWeekday: 0, coversWeekdays: [1] }, { cookWeekday: 2, coversWeekdays: [1] }] }),
+    ).rejects.toThrow(/nur von einer/);
+    await saveFreestyle(r, "2026-12-05", { level: "schwer" });
+    expect((await r.db.freestyleLogs.get("2026-12-05"))!.level).toBe("schwer");
+    await expect(saveFreestyle(r, "2026-12-06", { level: "frei" })).rejects.toThrow(/kcal/);
+  });
+});

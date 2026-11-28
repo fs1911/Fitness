@@ -198,6 +198,10 @@ const settings = z.object({
   programStartDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   deloadAfterWeeks: z.number().int().min(4).max(12).optional(),
   defaultIncrementKg: z.number().positive().max(50).optional(),
+  prepSessions: z
+    .array(z.object({ cookWeekday: z.number().int().min(0).max(6), coversWeekdays: z.array(z.number().int().min(0).max(6)) }))
+    .optional(),
+  dinnerMode: z.enum(["vorlage", "generator"]).optional(),
   updatedAt: iso,
 });
 
@@ -305,6 +309,20 @@ export const backupSchema = z
       dishes: z.array(dishSchema).optional().default([]),
       mealPlans: z.array(mealPlanSchema).optional().default([]),
       mealTemplates: z.array(mealTemplateSchema).optional().default([]),
+      prepProgress: z.array(z.object({ id: z.string().min(1), doneSteps: z.array(z.number().int().min(0)), updatedAt: iso })).optional().default([]),
+      shoppingChecks: z.array(z.object({ id: z.string().min(1), checked: z.array(z.string()), updatedAt: iso })).optional().default([]),
+      freestyleLogs: z
+        .array(
+          z.object({
+            id: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+            level: z.enum(["leicht", "normal", "schwer", "frei"]),
+            kcal: z.number().min(0).max(10000).optional(),
+            note: z.string().max(500).optional(),
+            updatedAt: iso,
+          }),
+        )
+        .optional()
+        .default([]),
     }),
   })
   .superRefine((b, ctx) => {
@@ -361,7 +379,7 @@ function csvCell(v: string | number | boolean | null | undefined): string {
 export function createBackupRepository(db: FitnessDB) {
   const repo = {
     async exportBackup(): Promise<Backup> {
-      const [devices, exercises, exerciseSettings, templates, templateSlots, sessions, sessionExercises, sets, settings, images, profile, ingredients, foodPrefs, exclusions, dishes, mealPlans, mealTemplates] =
+      const [devices, exercises, exerciseSettings, templates, templateSlots, sessions, sessionExercises, sets, settings, images, profile, ingredients, foodPrefs, exclusions, dishes, mealPlans, mealTemplates, prepProgress, shoppingChecks, freestyleLogs] =
         await Promise.all([
           db.devices.toArray(),
           db.exercises.toArray(),
@@ -380,6 +398,9 @@ export function createBackupRepository(db: FitnessDB) {
           db.dishes.toArray(),
           db.mealPlans.toArray(),
           db.mealTemplates.toArray(),
+          db.prepProgress.toArray(),
+          db.shoppingChecks.toArray(),
+          db.freestyleLogs.toArray(),
         ]);
       return {
         app: BACKUP_APP_ID,
@@ -402,6 +423,9 @@ export function createBackupRepository(db: FitnessDB) {
           dishes,
           mealPlans,
           mealTemplates,
+          prepProgress,
+          shoppingChecks,
+          freestyleLogs,
           images: images.map((i) => ({
             id: i.id,
             mimeType: i.mimeType,
@@ -465,6 +489,9 @@ export function createBackupRepository(db: FitnessDB) {
         await db.dishes.bulkAdd(d.dishes ?? []);
         await db.mealPlans.bulkAdd(d.mealPlans ?? []);
         await db.mealTemplates.bulkAdd(d.mealTemplates ?? []);
+        await db.prepProgress.bulkAdd(d.prepProgress ?? []);
+        await db.shoppingChecks.bulkAdd(d.shoppingChecks ?? []);
+        await db.freestyleLogs.bulkAdd(d.freestyleLogs ?? []);
         await db.deviceImages.bulkAdd(
           d.images.map((i) => ({
             id: i.id,

@@ -245,3 +245,40 @@ test("Ernährung: Gericht erzeugen, behalten, tauschen; Ausschluss greift", asyn
     await expect(lunch.locator("li", { hasText: /^Reis/ })).toHaveCount(0);
   }
 });
+
+test("Meal-Prep: Woche planen, kochen, Einkaufsliste, Freestyle", async ({ page }) => {
+  await page.goto("/ernaehrung/");
+  await page.getByRole("button", { name: /Profil speichern/ }).click();
+  await page.getByRole("link", { name: "Mehr" }).click();
+  await page.getByRole("link", { name: /Meal-Prep/ }).click();
+  await page.getByRole("button", { name: "Woche planen" }).click();
+  await expect(page.getByText(/Mittag: /).first()).toBeVisible();
+  await expect(page.getByText(/· Freestyle/)).toHaveCount(2);
+  await expect(page.getByText("✓ im Ziel").or(page.getByText(/> 5 % Abweichung/)).first()).toBeVisible();
+
+  // Freestyle-Schnell-Log
+  await page.getByRole("radio", { name: "schwer" }).first().click();
+  await expect(page.getByText(/Gerechnet mit ca\./).first()).toBeVisible();
+
+  // Kochsession
+  await page.getByRole("link", { name: "Kochen" }).first().click();
+  await expect(page.getByRole("heading", { name: /Kochen: Sonntag/ })).toBeVisible();
+  await expect(page.getByText(/Behälter 1: Montag-Mittag/)).toBeVisible();
+  await expect(page.getByText(/am Verzehrtag frisch dazu: .*Gurke/)).toBeVisible();
+  await page.getByRole("button", { name: "Schritt 1 erledigt" }).click();
+  await expect(page.getByRole("button", { name: "Schritt 1 wieder öffnen" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Schritt 1 wieder öffnen" })).toBeVisible();
+
+  // Einkaufsliste
+  await page.goto("/mealprep/");
+  await page.getByRole("link", { name: "Einkaufsliste" }).click();
+  await expect(page.getByRole("heading", { name: "Einkaufsliste" })).toBeVisible();
+  await expect(page.getByText("Fleisch & Fisch")).toBeVisible();
+  const first = page.getByRole("checkbox").first();
+  await first.click();
+  await expect(first).toBeChecked();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Als Text" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^einkaufsliste-\d{4}-\d{2}-\d{2}\.txt$/);
+});

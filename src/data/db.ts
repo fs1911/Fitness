@@ -14,7 +14,17 @@ import type {
   WorkoutTemplate,
 } from "@/domain/types";
 
-import type { Dish, Exclusion, FoodPref, Ingredient, MealPlanEntry, MealTemplate } from "@/domain/food";
+import type {
+  Dish,
+  Exclusion,
+  FoodPref,
+  FreestyleLog,
+  Ingredient,
+  MealPlanEntry,
+  MealTemplate,
+  PrepProgress,
+  ShoppingCheck,
+} from "@/domain/food";
 
 export const DB_NAME = "cybex-split";
 
@@ -37,6 +47,9 @@ export class FitnessDB extends Dexie {
   dishes!: EntityTable<Dish, "id">;
   mealPlans!: EntityTable<MealPlanEntry, "id">;
   mealTemplates!: EntityTable<MealTemplate, "id">;
+  prepProgress!: EntityTable<PrepProgress, "id">;
+  shoppingChecks!: EntityTable<ShoppingCheck, "id">;
+  freestyleLogs!: EntityTable<FreestyleLog, "id">;
 
   constructor(name = DB_NAME) {
     super(name);
@@ -64,6 +77,8 @@ export class FitnessDB extends Dexie {
       mealPlans: "id, date",
       mealTemplates: "id",
     });
+    // v4: Meal-Prep (Kochfortschritt, Einkaufsliste, Freestyle-Log)
+    this.version(4).stores({ prepProgress: "id", shoppingChecks: "id", freestyleLogs: "id" });
   }
 
   get allTables() {
@@ -86,6 +101,9 @@ export class FitnessDB extends Dexie {
       this.dishes,
       this.mealPlans,
       this.mealTemplates,
+      this.prepProgress,
+      this.shoppingChecks,
+      this.freestyleLogs,
     ];
   }
 }

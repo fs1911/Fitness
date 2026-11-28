@@ -67,6 +67,17 @@ npm run build && npm run test:e2e   # Playwright gegen den statischen Build
 - **Bearbeiten:** behalten (sperren), tauschen (andere Kombination), Portion 80–120 %, Favorit. Tagesplan in `mealPlans`, Gerichte in `dishes`; Makros werden immer aus den gespeicherten Rohgewichten berechnet.
 - **KI-Rezeptideen** folgen mit dem Supabase-Backend; der regelbasierte Generator funktioniert ohne Schlüssel.
 
+## Meal-Prep-Planer
+
+Erreichbar über **Mehr → Meal-Prep**.
+
+- **Rhythmus** (konfigurierbar, `UserSettings.prepSessions`): Standard Sonntag kochen → Montag/Dienstag, Dienstag → Mittwoch/Donnerstag, Donnerstag → Freitag. Der Zyklus startet jeden Sonntag. Tage ohne Kochsession (Standard Sa/So) sind **Freestyle**: keine Mahlzeiten, keine Einkaufspositionen; die Sonntag-Kochsession für Mo/Di bleibt.
+- **Wochenplan** (`src/data/mealPrepService.ts`, Logik in `src/domain/mealPrep.ts`): pro Kochsession und Mahlzeit ein Gericht für alle Verzehrtage. Vorgekochte Gerichte (mehr als 1 Tag) müssen meal-prep-tauglich sein und mindestens bis zum letzten Verzehrtag halten; „frisch besser“ wird nur für den 1-Tages-Kochtag gewählt oder gekennzeichnet. Abendessen standardmässig aus der Vorlage (umschaltbar auf Generator). Einzelne Gerichte tauschen oder sperren; „Woche neu planen“ lässt Gesperrtes stehen.
+- **Kochsession:** kombinierte Rohmengen (doppelt für 2 Tage, einfach für 1 Tag), Ablauf mit langen Garzeiten zuerst und parallelen Schritten, Timer für passive Schritte, abhakbare Schritte (`prepProgress`), Behälter-Zuordnung („Behälter 1: Montag-Mittag“). Rohes und Fertiges (z. B. Gurke, Hüttenkäse) wird nicht vorgekocht, sondern als „frisch dazu“ ausgewiesen.
+- **Einkaufsliste:** nur Planungstage, nach Supermarkt-Abteilung, summiert und auf Packungen gerundet; Vorräte abhakbar (`shoppingChecks`); Export als Text (kopieren/Datei) und PDF über die Druckansicht.
+- **Makro-Kontrolle:** pro Tag kcal/Protein/KH/Fett gegenüber dem Tagesziel, Warnung ab mehr als 5 % Abweichung.
+- **Freestyle-Schnell-Log** (`freestyleLogs`, optional): leicht (≈ 80 % des Tagesziels), normal (100 %), schwer (≈ 130 %) oder freie kcal. Ohne Eintrag rechnet die App mit dem Tagesziel. Hinweis, dass Freestyle-Tage die Wirkung verringern können.
+
 ## Architektur
 
 | Schicht | Ort | Inhalt |

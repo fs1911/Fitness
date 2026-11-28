@@ -18,6 +18,17 @@ export function createSettingsRepository(db: FitnessDB) {
     },
     async update(patch: Partial<Omit<UserSettings, "id">>) {
       if (patch.weekPlan && patch.weekPlan.length !== 7) throw new Error("Wochenplan braucht 7 Tage.");
+      if (patch.prepSessions) {
+        const covered = new Set<number>();
+        for (const ps of patch.prepSessions) {
+          if (!Number.isInteger(ps.cookWeekday) || ps.cookWeekday < 0 || ps.cookWeekday > 6) throw new Error("Ungültiger Kochtag.");
+          for (const w of ps.coversWeekdays) {
+            if (!Number.isInteger(w) || w < 0 || w > 6) throw new Error("Ungültiger Verzehrtag.");
+            if (covered.has(w)) throw new Error("Jeder Verzehrtag darf nur von einer Kochsession abgedeckt werden.");
+            covered.add(w);
+          }
+        }
+      }
       if (patch.programStartDate && !/^\d{4}-\d{2}-\d{2}$/.test(patch.programStartDate)) {
         throw new Error("Ungültiges Datum.");
       }

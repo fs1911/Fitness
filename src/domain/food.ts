@@ -211,3 +211,29 @@ export function matchExclusion(text: string, exclusionTerms: string[]): string |
 export function isExcluded(ing: Pick<Ingredient, "name" | "aliases">, exclusionTerms: string[]): boolean {
   return [ing.name, ...ing.aliases].some((t) => matchExclusion(t, exclusionTerms) !== null);
 }
+
+// ---------- Meal-Prep ----------
+
+export interface PrepProgress {
+  /** `${cookDate}` */
+  id: string;
+  doneSteps: number[];
+  updatedAt: string;
+}
+
+export interface ShoppingCheck {
+  /** Wochenstart (Sonntag) */
+  id: string;
+  /** Abgehakte Zutaten (bereits vorrätig oder gekauft). */
+  checked: string[];
+  updatedAt: string;
+}
+
+export interface FreestyleLog {
+  /** Datum yyyy-mm-dd */
+  id: string;
+  level: "leicht" | "normal" | "schwer" | "frei";
+  kcal?: number;
+  note?: string;
+  updatedAt: string;
+}
