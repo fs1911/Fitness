@@ -10,6 +10,7 @@ import {
   mergeCardio,
   zone2Bounds,
 } from "@/domain/cardio";
+import type { GarminImport } from "@/domain/garmin";
 import { type FitnessDB, newId, nowIso } from "../db";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -82,6 +83,21 @@ export function createCardioRepository(db: FitnessDB) {
         else added++;
       }
       return { added, merged };
+    },
+
+    /** Übernimmt einen Garmin-Abruf ohne Vorschau: Duplikate werden ergänzt, Tageswerte gespeichert. */
+    async importGarmin(data: GarminImport, today: string) {
+      const rows = await repo.previewImport(data.activities);
+      const res = await repo.importRows(rows);
+      for (const d of data.days) {
+        if (d.steps !== undefined || d.restingHr !== undefined) await repo.logMetric(d.date, { steps: d.steps, restingHr: d.restingHr }, "garmin");
+      }
+      await db.meta.put({ key: "garminLastFetch", value: today });
+      return res;
+    },
+
+    async lastGarminFetch(): Promise<string | undefined> {
+      return (await db.meta.get("garminLastFetch"))?.value;
     },
 
     async metrics(): Promise<DailyMetric[]> {

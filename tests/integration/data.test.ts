@@ -1136,6 +1136,28 @@ describe("Cardio: Speichern, Duplikate, Import, Backup", () => {
     await expect(r.cardio.update(id, { ...input, distanceKm: 150 })).rejects.toThrow(/Distanz/);
   });
 
+  it("Garmin-Abruf ohne Vorschau: neu, Duplikat ergänzt, Tageswerte, letzter Abruf gemerkt", async () => {
+    const r = await freshRepos();
+    await r.cardio.save({ ...base, source: "garmin", distanceKm: 4.2 });
+    const res = await r.cardio.importGarmin(
+      {
+        activities: [
+          { ...base, source: "garmin", avgHr: 120 },
+          { ...base, source: "garmin", startedAt: "2026-11-25T06:00:00.000Z" },
+        ],
+        skipped: 0,
+        days: [{ date: "2026-11-24", steps: 9000 }],
+      },
+      "2026-11-28",
+    );
+    expect(res).toEqual({ added: 1, merged: 1 });
+    const list = await r.cardio.list();
+    expect(list.find((s) => s.startedAt === base.startedAt)).toMatchObject({ distanceKm: 4.2, avgHr: 120 });
+    expect(list.filter((s) => s.distanceKm === undefined)).toHaveLength(1); // erscheint unter „Distanz nachtragen“
+    expect(await r.cardio.lastGarminFetch()).toBe("2026-11-28");
+    expect((await r.cardio.metrics())[0].steps).toBe(9000);
+  });
+
   it("unplausible Werte werden abgelehnt", async () => {
     const r = await freshRepos();
     await expect(r.cardio.save({ ...base, durationMin: 400 })).rejects.toThrow(/Dauer/);
