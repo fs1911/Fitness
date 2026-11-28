@@ -50,6 +50,13 @@ npm run build && npm run test:e2e   # Playwright gegen den statischen Build
 - **Übungsbibliothek** (Trainingsplan → Übungsbibliothek): Grundregeln (Tempo 2-1-3, Drehachse, RIR), Ausführungshinweise je Übung, persönliche Geräteeinstellungen.
 - **Auswertung** (Fortschritt): Arbeitssätze und Volumen pro Muskelgruppe für diese/letzte Woche, Streak (Wochen in Folge mit allen geplanten Trainings), Verlauf und Bestwerte pro Übung.
 
+## Ernährung: Profil und Ziele
+
+- **Profil** (Ernährung → einrichten, später „Profil“): Geschlecht, Geburtsjahr, Grösse, Gewicht, Zielgewicht, Aktivitätsfaktor, Defizit, Protein pro kg Zielgewicht, Fettbereich, Mahlzeitenverteilung. Gespeichert in IndexedDB (Tabelle `profile`, Dexie-Schema v2) und im JSON-Backup; nie im Code und nie an KI-Dienste.
+- **Berechnung** (`src/domain/energy.ts`): Grundumsatz nach Mifflin-St Jeor, Gesamtumsatz = Grundumsatz × Aktivitätsfaktor, Ziel = Gesamtumsatz − Defizit (auf 10 kcal gerundet), Protein = g/kg × Zielgewicht, Fett = Mitte des Bereichs, Kohlenhydrate = Rest. Verteilung auf 2 Mahlzeiten (Standard Mittag 55 % kcal / 48 % Protein, Abend Rest). Warnungen bei Defizit > 25 %, Ziel unter Grundumsatz oder sehr wenig Kohlenhydraten.
+- **Hinweis:** Vor dem Start ärztlicher Check (Blutdruck, Blutzucker, Blutfette). Die App stellt keine Diagnosen.
+- **Navigation:** Heute · Training · Ernährung · Fortschritt · Mehr (Verlauf, Geräte, Einstellungen).
+
 ## Architektur
 
 | Schicht | Ort | Inhalt |

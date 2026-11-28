@@ -184,3 +184,13 @@ describe("Formatierung", () => {
     expect(startOfWeek(new Date(2026, 9, 18, 12)).getDay()).toBe(1);
   });
 });
+
+describe("parseNumber", () => {
+  it("akzeptiert Komma, grosse Werte, lehnt Text und Negatives ab", async () => {
+    const { parseNumber } = await import("@/domain/parse");
+    expect(parseNumber("1996")).toBe(1996);
+    expect(parseNumber("2,1")).toBe(2.1);
+    expect(parseNumber("-3")).toBeNull();
+    expect(parseNumber("abc")).toBeNull();
+  });
+});

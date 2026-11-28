@@ -853,3 +853,48 @@ describe("4-Tage-Plan: Umbau bestehender Installationen", () => {
     expect((await r.progress.seriesForExercise("ex-chest-press"))[0].points[0].topWeight).toBe(70);
   });
 });
+
+describe("Ernährungsprofil", () => {
+  const input = {
+    sex: "m" as const,
+    birthYear: 1996,
+    heightCm: 180,
+    weightKg: 100,
+    goalWeightKg: 85,
+    activityFactor: 1.45,
+    deficitPct: 20,
+    proteinPerKgGoal: 2,
+    fatMinG: 70,
+    fatMaxG: 90,
+    meals: [
+      { id: "mittag" as const, name: "Mittag", time: "12:00", kcalSharePct: 55, proteinSharePct: 48 },
+      { id: "abend" as const, name: "Abend", time: "19:00", kcalSharePct: 45, proteinSharePct: 52 },
+    ],
+  };
+
+  it("speichert ein gültiges Profil und lehnt Unsinn ab", async () => {
+    const r = await freshRepos();
+    await r.profile.save(input);
+    expect((await r.profile.get())!.weightKg).toBe(100);
+    await expect(r.profile.save({ ...input, heightCm: 20 })).rejects.toThrow();
+    await expect(r.profile.save({ ...input, fatMinG: 100, fatMaxG: 50 })).rejects.toThrow(/Fett/);
+    await expect(
+      r.profile.save({ ...input, meals: [{ ...input.meals[0], kcalSharePct: 70 }, input.meals[1]] }),
+    ).rejects.toThrow(/100 %/);
+  });
+
+  it("ist im Backup enthalten; alte Backups ohne Profil bleiben gültig", async () => {
+    const r = await freshRepos();
+    await r.profile.save(input);
+    const json = await r.backup.exportBackupJson();
+    const target = await freshRepos();
+    const parsed = target.backup.parseBackup(json);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) await target.backup.importBackup(parsed.backup);
+    expect((await target.profile.get())!.goalWeightKg).toBe(85);
+
+    const old = JSON.parse(json);
+    delete old.data.profile;
+    expect(target.backup.parseBackup(JSON.stringify(old)).ok).toBe(true);
+  });
+});
