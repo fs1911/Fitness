@@ -5,12 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
 import { formatDateTime } from "@/domain/format";
-import { sendLoginLink, signOut, syncNow, useSyncStatus } from "@/data/sync";
+import { sendLoginLink, signOut, syncNow, useSyncStatus, verifyLoginCode } from "@/data/sync";
 
 /** Login per E-Mail-Link und Sync-Status. Ohne Login bleibt alles lokal. */
 export function AccountSync() {
   const s = useSyncStatus();
   const [email, setEmail] = React.useState("");
+  const [sent, setSent] = React.useState(false);
+  const [code, setCode] = React.useState("");
   const [msg, setMsg] = React.useState<{ ok: boolean; text: string } | null>(null);
 
   if (!s.configured) {
@@ -34,7 +36,8 @@ export function AccountSync() {
             e.preventDefault();
             try {
               await sendLoginLink(email.trim());
-              setMsg({ ok: true, text: "Login-Link gesendet. Öffne ihn auf diesem Gerät, im selben Browser." });
+              setSent(true);
+              setMsg({ ok: true, text: "Mail gesendet. Code aus der Mail unten eintragen." });
             } catch (err) {
               setMsg({ ok: false, text: err instanceof Error ? err.message : "Fehler" });
             }
@@ -44,9 +47,30 @@ export function AccountSync() {
             <Input id="acc-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
           <Button type="submit" variant="primary" className="w-full">
-            Login-Link senden
+            {sent ? "Neuen Code senden" : "Login-Code senden"}
           </Button>
         </form>
+        {sent && (
+          <form
+            className="space-y-2"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                await verifyLoginCode(email.trim(), code);
+                setMsg(null);
+              } catch (err) {
+                setMsg({ ok: false, text: err instanceof Error ? err.message : "Fehler" });
+              }
+            }}
+          >
+            <Field label="Code aus der Mail" htmlFor="acc-code">
+              <Input id="acc-code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />
+            </Field>
+            <Button type="submit" variant="primary" className="w-full">
+              Anmelden
+            </Button>
+          </form>
+        )}
         {msg && (
           <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-success" : "text-danger"}`}>
             {msg.text}

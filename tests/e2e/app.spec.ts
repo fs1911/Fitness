@@ -350,7 +350,7 @@ test("Konto und Sync: Login-Formular, ohne Login bleibt alles lokal", async ({ p
   await page.goto("/einstellungen/");
   await expect(page.getByRole("heading", { name: /Konto und Sync/ })).toBeVisible();
   await page.getByLabel("E-Mail").fill("a@b");
-  await page.getByRole("button", { name: "Login-Link senden" }).click();
+  await page.getByRole("button", { name: "Login-Code senden" }).click();
   await expect(page.getByText("Bitte eine gültige E-Mail-Adresse eingeben.")).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Mit Login synchronisieren" })).toBeVisible();
