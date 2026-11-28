@@ -3,7 +3,7 @@ import { SPLIT_MUSCLE_GROUPS, type TemplateSlot, type WorkoutTemplate } from "@/
 import { type FitnessDB, newId, nowIso } from "../db";
 import { DEFAULT_DELOAD_AFTER_WEEKS, DEFAULT_WEEK_PLAN } from "@/domain/program";
 import { toDateInputValue } from "@/domain/format";
-import { DEFAULT_EXCLUSIONS } from "@/domain/food";
+import { DEFAULT_EXCLUSIONS, exclusionId, ingredientPrefId } from "@/domain/food";
 import { SEED_EVENING_TEMPLATE, SEED_FAVORITE_INGREDIENTS, SEED_INGREDIENTS } from "./ingredients";
 import type { Device } from "@/domain/types";
 import {
@@ -33,6 +33,7 @@ export const MIGRATION_HIP_LABELS = "migration:hip-labels-v1";
 export const MIGRATION_LAT_VARIANTS = "migration:lat-variants-v1";
 export const MIGRATION_PLAN_V2 = "migration:plan-v2";
 export const MIGRATION_NUTRITION_V1 = "migration:nutrition-v1";
+export const MIGRATION_STABLE_IDS = "migration:stable-food-ids-v1";
 
 /** Frühere Seed-Namen → nur diese werden automatisch umbenannt. */
 const HIP_LABEL_UPDATES = [
@@ -196,6 +197,28 @@ export async function applyMigrations(db: FitnessDB): Promise<void> {
   await applyLatVariants(db);
   await applyPlanV2(db);
   await applyNutritionV1(db);
+  await applyStableFoodIds(db);
+}
+
+/** Ausschlüsse und Lieblingszutaten auf geräteunabhängige IDs umstellen (für den Sync). */
+async function applyStableFoodIds(db: FitnessDB): Promise<void> {
+  await db.transaction("rw", [db.meta, db.exclusions, db.foodPrefs], async () => {
+    if (await db.meta.get(MIGRATION_STABLE_IDS)) return;
+    for (const e of await db.exclusions.toArray()) {
+      const id = exclusionId(e.term);
+      if (e.id === id) continue;
+      await db.exclusions.delete(e.id);
+      await db.exclusions.put({ ...e, id });
+    }
+    for (const p of await db.foodPrefs.toArray()) {
+      if (p.kind !== "ingredient" || !p.ingredientId) continue;
+      const id = ingredientPrefId(p.ingredientId);
+      if (p.id === id) continue;
+      await db.foodPrefs.delete(p.id);
+      await db.foodPrefs.put({ ...p, id });
+    }
+    await db.meta.put({ key: MIGRATION_STABLE_IDS, value: nowIso() });
+  });
 }
 
 /**
@@ -488,12 +511,12 @@ async function applyNutritionV1(db: FitnessDB): Promise<void> {
         });
       }
       if ((await db.exclusions.count()) === 0) {
-        await db.exclusions.bulkAdd(DEFAULT_EXCLUSIONS.map((term) => ({ id: newId(), term, createdAt: now })));
+        await db.exclusions.bulkAdd(DEFAULT_EXCLUSIONS.map((term) => ({ id: exclusionId(term), term, createdAt: now })));
       }
       if ((await db.foodPrefs.count()) === 0) {
         await db.foodPrefs.bulkAdd(
           SEED_FAVORITE_INGREDIENTS.map((ingredientId) => ({
-            id: newId(),
+            id: ingredientPrefId(ingredientId),
             kind: "ingredient" as const,
             ingredientId,
             favorite: false,
