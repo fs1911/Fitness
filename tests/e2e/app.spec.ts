@@ -349,6 +349,8 @@ test("Cardio: manuell erfassen, Garmin-CSV importieren mit Duplikat, Zone 2", as
 test("Konto und Sync: Login-Formular, ohne Login bleibt alles lokal", async ({ page }) => {
   await page.goto("/einstellungen/");
   await expect(page.getByRole("heading", { name: /Konto und Sync/ })).toBeVisible();
+  await expect(page.getByLabel("Passwort")).toBeVisible();
+  await page.getByRole("button", { name: /Mit Code aus der Mail anmelden/ }).click();
   await page.getByLabel("E-Mail").fill("a@b");
   await page.getByRole("button", { name: "Login-Code senden" }).click();
   await expect(page.getByText("Bitte eine gültige E-Mail-Adresse eingeben.")).toBeVisible();

@@ -73,6 +73,23 @@ export async function verifyLoginCode(email: string, code: string) {
   if (error) throw new Error("Code ungültig oder abgelaufen. Bitte neuen Code anfordern.");
 }
 
+/** Login mit Passwort – ohne Mail, daher ohne Versandlimit. */
+export async function signInWithPassword(email: string, password: string) {
+  const sb = getSupabase();
+  if (!sb) throw new Error("Sync ist nicht eingerichtet.");
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) throw new Error("E-Mail oder Passwort falsch.");
+}
+
+/** Passwort für das angemeldete Konto festlegen oder ändern. */
+export async function setPassword(password: string) {
+  const sb = getSupabase();
+  if (!sb) throw new Error("Sync ist nicht eingerichtet.");
+  if (password.length < 10) throw new Error("Passwort: mindestens 10 Zeichen.");
+  const { error } = await sb.auth.updateUser({ password });
+  if (error) throw new Error(`Passwort konnte nicht gespeichert werden: ${error.message}`);
+}
+
 export async function signOut() {
   await getSupabase()?.auth.signOut();
 }
