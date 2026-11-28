@@ -10,6 +10,8 @@ import { sessionElapsedMs } from "@/data/repositories/sessions";
 import { compareToPrevious } from "@/domain/metrics";
 import { formatDate, formatDuration, formatKg, formatTime, startOfWeek } from "@/domain/format";
 import { suggestNextSplit } from "@/domain/metrics";
+import { plannedFor, plannedTrainingsPerWeek, programPhase, trainingStreak } from "@/domain/program";
+import { DAY_PLAN_LABELS, PROGRAM_PHASE_LABELS } from "@/domain/types";
 import { useActiveSession, useNow, useSettings } from "@/hooks/useData";
 
 function useHomeData() {
@@ -55,7 +57,8 @@ function useHomeData() {
         }
       }
     }
-    return { templates, counts, lastCompleted, thisWeek, lastSummary, progress, total: completed.length };
+    const completedDates = completed.map((s) => s.startedAt);
+    return { templates, counts, lastCompleted, thisWeek, lastSummary, progress, total: completed.length, completedDates };
   }, []);
 }
 
@@ -84,7 +87,12 @@ export default function HomePage() {
   const now = useNow(30000);
 
   if (!data || active === undefined) return <p className="py-10 text-center text-muted">Lädt …</p>;
-  const suggestion = data.lastCompleted ? suggestNextSplit(data.lastCompleted.split) : null;
+  const todayPlan = plannedFor(settings?.weekPlan);
+  const planSuggestion = todayPlan === "A" || todayPlan === "B" ? todayPlan : null;
+  const suggestion = planSuggestion ?? (data.lastCompleted ? suggestNextSplit(data.lastCompleted.split) : null);
+  const phase = programPhase(settings?.programStartDate, settings?.deloadAfterWeeks);
+  const perWeek = plannedTrainingsPerWeek(settings?.weekPlan);
+  const streak = trainingStreak(data.completedDates, perWeek);
   const daysSinceBackup = settings?.lastBackupAt
     ? Math.floor((now - new Date(settings.lastBackupAt).getTime()) / 86400000)
     : null;
@@ -130,10 +138,29 @@ export default function HomePage() {
           />
         ))}
       </div>
-      {suggestion && data.lastCompleted && (
-        <p className="mt-2 text-xs text-muted">
-          Vorschlag, weil zuletzt Training {data.lastCompleted.split} abgeschlossen wurde. Du kannst frei wählen.
-        </p>
+      <p className="mt-2 text-xs text-muted">
+        {planSuggestion
+          ? `Heute laut Wochenplan: ${DAY_PLAN_LABELS[todayPlan]}. Du kannst frei wählen.`
+          : todayPlan === "cardio"
+            ? "Heute laut Wochenplan: Zone-2-Cardio (optional) – Krafttraining ist trotzdem möglich."
+            : suggestion && data.lastCompleted
+              ? `Heute ist laut Wochenplan frei. Vorschlag nach letztem Training ${data.lastCompleted.split}.`
+              : "Heute ist laut Wochenplan frei."}
+      </p>
+
+      {phase && (
+        <Card className={`mt-4 ${phase.phase === "deload" ? "border-warning/60" : ""}`}>
+          <p className="text-sm text-muted">Programmwoche {phase.week}</p>
+          <p className="font-semibold">{PROGRAM_PHASE_LABELS[phase.phase]}</p>
+          <p className="text-xs text-muted">
+            {phase.phase === "deload"
+              ? "Diese Woche entlasten: weniger Sätze und Gewicht. Nächste Woche beginnt ein neuer Zyklus."
+              : phase.weeksUntilDeload === 1
+                ? "Erinnerung: Nächste Woche ist Deload-Woche."
+                : `Deload in ${phase.weeksUntilDeload} Wochen.`}
+            {streak > 0 ? ` · Streak: ${streak} Woche${streak === 1 ? "" : "n"} mit allen ${perWeek} Trainings.` : ""}
+          </p>
+        </Card>
       )}
 
       <div className="mt-6 grid grid-cols-2 gap-3">

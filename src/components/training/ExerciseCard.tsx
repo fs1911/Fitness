@@ -26,6 +26,8 @@ import { repos } from "@/data";
 import { settingsToText } from "@/data/repositories/exercises";
 import { hasSetData, SetsWouldBeLostError } from "@/data/repositories/sessions";
 import { formatDate, formatKg } from "@/domain/format";
+import { DEFAULT_INCREMENT_KG, suggestProgression } from "@/domain/program";
+import type { ProgramPhase } from "@/domain/types";
 import {
   MUSCLE_GROUP_LABELS,
   type Device,
@@ -60,6 +62,7 @@ export function ExerciseCard({
   isLast,
   onSetCompleted,
   siblings = [],
+  phase,
 }: {
   se: SessionExercise;
   sets: SetEntry[];
@@ -71,6 +74,8 @@ export function ExerciseCard({
   isFirst: boolean;
   isLast: boolean;
   onSetCompleted?: (se: SessionExercise) => void;
+  /** Programmphase der Einheit (Einstieg/Deload). */
+  phase?: ProgramPhase;
   /** Andere Übungen derselben Einheit (für „Sätze tauschen“), inkl. Anzahl erfasster Sätze. */
   siblings?: { se: SessionExercise; setCount: number }[];
 }) {
@@ -100,6 +105,13 @@ export function ExerciseCard({
   const skipped = se.status === "skipped";
   const completedCount = sorted.filter((s) => s.completed).length;
   const lastCompleted = last?.sets.filter((s) => s.completed) ?? [];
+  const sameBasis = lastCompleted.filter((s) => basisKey(s.weightBasis) === basisKey(sorted[0]?.weightBasis ?? { mode: "block" }));
+  const progression = suggestProgression(
+    sameBasis,
+    se.snapshot.targetRepsMax,
+    device?.weightIncrementKg ?? settings.defaultIncrementKg ?? DEFAULT_INCREMENT_KG,
+  );
+  const cues = exercises.get(se.exerciseId)?.cues ?? [];
   const isPlates = se.snapshot.loadingType === "plate_loaded";
   const direction = DIRECTION_HINTS[exercises.get(se.exerciseId)?.illustrationKey ?? ""];
 
@@ -172,6 +184,17 @@ export function ExerciseCard({
           </div>
         </div>
       </header>
+
+      {cues.length > 0 && (
+        <details className="mt-2 rounded-lg border border-border px-3 py-1 text-sm">
+          <summary className="flex min-h-10 cursor-pointer items-center text-muted">Ausführung</summary>
+          <ul className="mb-2 list-disc space-y-0.5 pl-5">
+            {cues.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       {settingsText && (
         <p className="mt-2 rounded-lg bg-surface-2 px-3 py-2 text-sm">
@@ -261,6 +284,27 @@ export function ExerciseCard({
           {info && (
             <p className="mt-1 text-xs text-muted" role="status">
               {info}
+            </p>
+          )}
+          {progression.kind !== "none" && phase !== "deload" && (
+            <p className="mt-2 rounded-md bg-surface-2 px-2 py-1.5 text-sm" data-testid="progression">
+              {progression.kind === "increase" ? (
+                <>
+                  <strong className="text-accent">↑ Nächste Stufe: {formatKg(progression.toKg)}</strong>{" "}
+                  <span className="text-muted">{progression.reason}</span>
+                </>
+              ) : (
+                <>
+                  <strong>= {formatKg(progression.weightKg)} halten.</strong>{" "}
+                  <span className="text-muted">{progression.reason}</span>
+                </>
+              )}
+            </p>
+          )}
+          {phase === "deload" && progression.kind !== "none" && (
+            <p className="mt-2 rounded-md border border-warning/50 px-2 py-1.5 text-sm">
+              Deload-Woche: ca. 10 % weniger Gewicht, z. B.{" "}
+              {formatKg(Math.round((progression.kind === "increase" ? progression.fromKg : progression.weightKg) * 0.9 * 2) / 2)}.
             </p>
           )}
         </div>

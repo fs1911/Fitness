@@ -114,6 +114,58 @@ const drawings: Record<string, React.ReactNode> = {
       <Arrow d="M88 50 V18" />
     </>
   ),
+  // Seitheben: Arme mit Polstern seitlich nach oben
+  "lateral-raise": (
+    <>
+      <Floor />
+      <Stack />
+      <Seat x={38} y={84} />
+      <rect x={52} y={40} width={8} height={44} rx={3} />
+      <path d="M56 50 L28 62 M56 50 L84 62" />
+      <rect x={20} y={58} width={10} height={7} rx={3} />
+      <rect x={82} y={58} width={10} height={7} rx={3} />
+      <Arrow d="M24 54 Q30 38 40 36" />
+      <Arrow d="M88 54 Q82 38 72 36" />
+    </>
+  ),
+  // Trizeps-Pushdown: Seilzug von oben, Griff nach unten drücken
+  "triceps-pushdown": (
+    <>
+      <Floor />
+      <Stack />
+      <path d="M110 110 V12 H60" />
+      <line x1={60} x2={60} y1={12} y2={58} strokeDasharray="2 3" />
+      <path d="M52 58 H68" />
+      <path d="M50 58 L46 66 M70 58 L74 66" />
+      <Arrow d="M86 50 V84" />
+    </>
+  ),
+  // Nacken / Shrug: Schulterpolster, Bewegung nach oben
+  "neck-shrug": (
+    <>
+      <Floor />
+      <Stack />
+      <rect x={34} y={96} width={40} height={8} rx={2} />
+      <path d="M44 96 V58 M64 96 V58" />
+      <rect x={38} y={50} width={12} height={7} rx={3} />
+      <rect x={58} y={50} width={12} height={7} rx={3} />
+      <path d="M54 50 V40" />
+      <circle cx={54} cy={34} r={6} />
+      <Arrow d="M92 70 V44" />
+    </>
+  ),
+  // Rückenstrecker: Sitz, Rückenpolster, Bewegung nach hinten
+  "back-extension": (
+    <>
+      <Floor />
+      <Stack />
+      <Seat x={28} y={84} w={34} />
+      <path d="M60 84 L74 40" />
+      <rect x={70} y={34} width={9} height={24} rx={3} transform="rotate(18 74 46)" />
+      <rect x={24} y={72} width={14} height={7} rx={3} />
+      <Arrow d="M86 50 Q98 64 96 82" />
+    </>
+  ),
   biceps: (
     <>
       <Floor />

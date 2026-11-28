@@ -1,6 +1,7 @@
 "use client";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowDown, ArrowUp, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
 import * as React from "react";
 import { DeviceImage } from "@/components/DeviceImage";
 import { ExercisePicker } from "@/components/training/ExercisePicker";
@@ -20,7 +21,14 @@ export default function PlanPage() {
   const tpl = useLiveQuery(() => repos.templates.get(tplId), [tplId]);
   return (
     <div>
-      <h1 className="mb-3 text-2xl font-semibold">Trainingsplan</h1>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold">Trainingsplan</h1>
+        <Button asChild size="sm" variant="outline">
+          <Link href="/plan/uebungen/">
+            <BookOpen aria-hidden /> Übungsbibliothek
+          </Link>
+        </Button>
+      </div>
       <Segmented
         label="Vorlage wählen"
         value={tplId}

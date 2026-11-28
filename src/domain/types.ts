@@ -18,6 +18,7 @@ export const MUSCLE_GROUPS = [
   "brust",
   "ruecken",
   "schultern",
+  "nacken",
   "bizeps",
   "trizeps",
   "bauch",
@@ -29,6 +30,7 @@ export const MUSCLE_GROUP_LABELS: Record<MuscleGroup, string> = {
   brust: "Brust",
   ruecken: "Rücken",
   schultern: "Schultern",
+  nacken: "Nacken",
   bizeps: "Bizeps",
   trizeps: "Trizeps",
   bauch: "Bauch",
@@ -37,10 +39,35 @@ export const MUSCLE_GROUP_LABELS: Record<MuscleGroup, string> = {
 
 export type Split = "A" | "B";
 
-/** Verbindliche Muskelgruppen-Zuordnung des Zweier-Splits. */
+/** Muskelgruppen-Zuordnung des Splits (A: Oberkörper, B: Beine inkl. Rückenstrecker und Bauch). */
 export const SPLIT_MUSCLE_GROUPS: Record<Split, MuscleGroup[]> = {
-  A: ["brust", "ruecken", "schultern", "bizeps", "trizeps", "bauch"],
-  B: ["beine", "bauch"],
+  A: ["brust", "ruecken", "schultern", "nacken", "bizeps", "trizeps", "bauch"],
+  B: ["beine", "ruecken", "bauch"],
+};
+
+export const DEVICE_BRANDS = ["Cybex", "Life Fitness", "Offen"] as const;
+export type DeviceBrand = (typeof DEVICE_BRANDS)[number];
+export const DEVICE_BRAND_LABELS: Record<DeviceBrand, string> = {
+  Cybex: "Cybex",
+  "Life Fitness": "Life Fitness",
+  Offen: "Marke noch nicht hinterlegt",
+};
+
+/** Plan für einen Wochentag. */
+export type DayPlan = "A" | "B" | "cardio" | "frei";
+export const DAY_PLAN_LABELS: Record<DayPlan, string> = {
+  A: "Training A",
+  B: "Training B",
+  cardio: "Zone-2-Cardio (optional)",
+  frei: "Frei",
+};
+
+/** Programmphase der Woche. */
+export type ProgramPhase = "einstieg" | "normal" | "deload";
+export const PROGRAM_PHASE_LABELS: Record<ProgramPhase, string> = {
+  einstieg: "Einstiegswoche (1 Satz weniger)",
+  normal: "Normale Woche",
+  deload: "Deload-Woche (1 Satz weniger, ca. 10 % weniger Gewicht)",
 };
 
 /** Beladungsart / Gerätevariante. */
@@ -58,7 +85,7 @@ export type DeviceImage =
 
 export interface Device {
   id: string;
-  brand: "Cybex";
+  brand: DeviceBrand;
   name: string;
   /** Konkrete Modellbezeichnung – nur wenn verifiziert eingetragen. */
   model?: string;
@@ -103,6 +130,8 @@ export interface Exercise {
   description?: string;
   /** Übungsspezifische Illustration, z. B. bei Kombimaschinen (Bewegungsrichtung). */
   illustrationKey?: string;
+  /** Ausführungshinweise für die Übungsbibliothek. */
+  cues?: string[];
   isSeed: boolean;
   archivedAt?: ISODateString;
   createdAt: ISODateString;
@@ -177,6 +206,8 @@ export interface WorkoutSession {
   pausedDurationMs: number;
   notes: string;
   restTimer?: RestTimerState;
+  /** Programmphase beim Start (bestimmt die Satzanzahl im Snapshot). */
+  phase?: ProgramPhase;
   /** Gesetzt, wenn eine abgeschlossene Einheit nachträglich korrigiert wurde. */
   editedAt?: ISODateString;
   createdAt: ISODateString;
@@ -259,6 +290,8 @@ export interface SetEntry {
   reps: number | null;
   completed: boolean;
   isWarmup: boolean;
+  /** Wiederholungen im Tank (RIR), 0–5. */
+  rir?: number;
   note?: string;
   weightBasis: WeightBasis;
   createdAt: ISODateString;
@@ -272,6 +305,14 @@ export interface UserSettings {
   defaultRestSeconds: number;
   includeWarmupInVolume: boolean;
   lastBackupAt?: ISODateString;
+  /** Wochenplan: Index 0 = Sonntag … 6 = Samstag. */
+  weekPlan?: DayPlan[];
+  /** Start des aktuellen Programms (yyyy-mm-dd). */
+  programStartDate?: string;
+  /** Deload nach so vielen Trainingswochen (6–8). */
+  deloadAfterWeeks?: number;
+  /** Gewichtsstufe für Progressionsvorschläge, falls das Gerät keine hat. */
+  defaultIncrementKg?: number;
   updatedAt: ISODateString;
 }
 

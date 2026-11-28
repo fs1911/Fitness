@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Zweier-Split – Cybex Training",
-  description: "Persönliches Krafttraining: Training A (Oberkörper und Bauch) und Training B (Beine und Bauch).",
+  description: "Persönliches Krafttraining: Training A (Oberkörper) und Training B (Beine und Bauch), 4 Tage pro Woche.",
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon.svg", apple: "/icon.svg" },
   appleWebApp: { capable: true, title: "Zweier-Split", statusBarStyle: "black-translucent" },

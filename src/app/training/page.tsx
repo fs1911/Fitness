@@ -110,6 +110,9 @@ function ActiveTraining({ session }: { session: WorkoutSession }) {
                 <Timer aria-hidden /> Läuft
               </Badge>
             )}
+            {session.phase && session.phase !== "normal" && (
+              <Badge tone="warning">{session.phase === "deload" ? "Deload" : "Einstieg"}</Badge>
+            )}
             <span className="text-sm text-muted">
               Dauer <ElapsedClock session={session} />
             </span>
@@ -154,6 +157,7 @@ function ActiveTraining({ session }: { session: WorkoutSession }) {
                     setCount: sets.filter((st) => st.sessionExerciseId === x.id && hasSetData(st)).length,
                   }))}
             onSetCompleted={onSetCompleted}
+            phase={session.phase}
           />
         ))}
       </div>

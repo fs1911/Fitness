@@ -35,3 +35,11 @@ export async function sessionExerciseFor(r: TestRepos, sessionId: string, exerci
   if (!se) throw new Error(`Übung ${exerciseId} nicht in Einheit`);
   return se;
 }
+
+/** Programmstart so setzen, dass die aktuelle Woche eine normale Woche ist (keine Einstiegs-/Deload-Woche). */
+export async function setNormalPhase(r: TestRepos) {
+  const d = new Date();
+  d.setDate(d.getDate() - 21);
+  const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  await r.settings.update({ programStartDate: iso });
+}

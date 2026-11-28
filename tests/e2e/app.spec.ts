@@ -49,9 +49,10 @@ test("Training starten, Satz erfassen, nach Neuladen wiederherstellen und abschl
   await expect(page.getByText("Höchstes Arbeitsgewicht", { exact: true })).toBeVisible();
   await expect(page.getByText("42.5 kg").first()).toBeVisible();
 
-  // Vorschlag nächste Einheit = B
+  // Startseite zeigt Wochenplan-Hinweis und Programmphase
   await page.goto("/");
-  await expect(page.getByRole("button", { name: /Training B.*Vorschlag|Vorschlag.*Training B/ })).toBeVisible();
+  await expect(page.getByText(/laut Wochenplan/)).toBeVisible();
+  await expect(page.getByText(/Programmwoche 1/)).toBeVisible();
 });
 
 test("Gerätebild hochladen und nach Neuladen anzeigen", async ({ page }) => {
@@ -165,4 +166,31 @@ test("Latzug: zwischen Pulldown-Maschine und klassischem Kabelzug wählen", asyn
   const cable = page.locator("article", { has: page.getByRole("heading", { name: "Latzug – klassisch (Kabelzug)" }) });
   await expect(cable.getByText("Cybex Latzug – Kabelzug (klassisch)")).toBeVisible();
   await expect(cable.getByRole("radio", { name: "klassisch (Kabelzug)" })).toHaveAttribute("aria-checked", "true");
+});
+
+test("RIR erfassen und Ausführungshinweise sehen", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Training A/ }).click();
+  const card = page.locator("article", { has: page.getByRole("heading", { name: "Brustpressen" }) });
+  await card.getByText("Ausführung").click();
+  await expect(card.getByText(/Schulterblätter zusammen/)).toBeVisible();
+  await card.getByLabel("RIR").first().fill("2");
+  await card.getByLabel("Gewicht (kg)").first().fill("50");
+  await card.getByLabel("Wdh.").first().fill("10");
+  await card.getByRole("button", { name: "Satz 1 abschliessen" }).click();
+  await page.reload();
+  const again = page.locator("article", { has: page.getByRole("heading", { name: "Brustpressen" }) });
+  await expect(again.getByLabel("RIR").first()).toHaveValue("2");
+});
+
+test("Übungsbibliothek und Programmeinstellungen", async ({ page }) => {
+  await page.goto("/plan/uebungen/");
+  await expect(page.getByRole("heading", { name: "Übungsbibliothek" })).toBeVisible();
+  await expect(page.getByText(/Tempo: 2 Sek. hoch/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Seitheben" })).toBeVisible();
+  await page.goto("/einstellungen/");
+  await expect(page.getByLabel("Montag")).toHaveValue("A");
+  await page.getByLabel("Mittwoch").selectOption("frei");
+  await page.reload();
+  await expect(page.getByLabel("Mittwoch")).toHaveValue("frei");
 });

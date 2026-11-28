@@ -10,6 +10,7 @@ import type {
   WorkoutSession,
 } from "@/domain/types";
 import { basisKey, defaultWeightMode, emptyBasis } from "@/domain/weightBasis";
+import { programPhase, setsForPhase } from "@/domain/program";
 import { type FitnessDB, newId, nowIso } from "../db";
 import { settingId, settingsToText } from "./exercises";
 
@@ -37,7 +38,7 @@ export interface LastPerformance {
 }
 
 export type SetPatch = Partial<
-  Pick<SetEntry, "weightKg" | "reps" | "completed" | "isWarmup" | "note" | "weightBasis">
+  Pick<SetEntry, "weightKg" | "reps" | "completed" | "isWarmup" | "note" | "weightBasis" | "rir">
 >;
 
 const ACTIVE: WorkoutSession["status"][] = ["in_progress", "paused"];
@@ -197,6 +198,8 @@ export function createSessionsRepository(db: FitnessDB) {
         const active = await repo.getActive();
         if (active) throw new ActiveSessionExistsError(active.id);
         const tpl = await db.templates.get(templateId);
+        const settings = await db.settings.get("user");
+        const phase = programPhase(settings?.programStartDate, settings?.deloadAfterWeeks)?.phase ?? "normal";
         if (!tpl) throw new Error("Vorlage nicht gefunden.");
         const slots = (await db.templateSlots.where("templateId").equals(templateId).sortBy("order")).filter(
           (s) => s.active,
@@ -210,6 +213,7 @@ export function createSessionsRepository(db: FitnessDB) {
           status: "in_progress",
           startedAt: now,
           pausedDurationMs: 0,
+          phase,
           notes: "",
           createdAt: now,
           updatedAt: now,
@@ -225,7 +229,7 @@ export function createSessionsRepository(db: FitnessDB) {
             order++,
             exerciseId,
             {
-              targetSets: slot.targetSets,
+              targetSets: setsForPhase(slot.targetSets, phase),
               targetRepsMin: slot.targetRepsMin,
               targetRepsMax: slot.targetRepsMax,
               restSeconds: slot.restSeconds,
@@ -370,6 +374,9 @@ export function createSessionsRepository(db: FitnessDB) {
         const next: SetEntry = { ...set, ...patch, updatedAt: nowIso() };
         if (next.weightKg !== null && !isValidWeight(next.weightKg)) {
           throw new Error("Ungültiges Gewicht.");
+        }
+        if (next.rir !== undefined && (!Number.isInteger(next.rir) || next.rir < 0 || next.rir > 5)) {
+          throw new Error("RIR: ganze Zahl von 0 bis 5.");
         }
         if (next.reps !== null && !isValidReps(next.reps)) {
           throw new Error("Wiederholungen müssen eine ganze Zahl ≥ 0 sein.");

@@ -1,7 +1,8 @@
-import type { Device, DeviceImageBlob, LoadingType, MuscleGroup } from "@/domain/types";
+import type { Device, DeviceBrand, DeviceImageBlob, LoadingType, MuscleGroup } from "@/domain/types";
 import { type FitnessDB, newId, nowIso } from "../db";
 
 export interface DeviceInput {
+  brand?: DeviceBrand;
   name: string;
   model?: string;
   series?: string;
@@ -50,7 +51,7 @@ export function createDevicesRepository(db: FitnessDB) {
       const now = nowIso();
       const device: Device = {
         id: newId(),
-        brand: "Cybex",
+        brand: input.brand ?? "Cybex",
         name: input.name.trim(),
         model: clean(input.model),
         series: clean(input.series),
@@ -79,6 +80,7 @@ export function createDevicesRepository(db: FitnessDB) {
       await db.devices.put({
         ...existing,
         name: input.name.trim(),
+        brand: input.brand ?? existing.brand,
         model: clean(input.model),
         series: clean(input.series),
         muscleGroup: input.muscleGroup,
