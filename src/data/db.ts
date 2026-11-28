@@ -61,6 +61,8 @@ export class FitnessDB extends Dexie {
   adjustments!: EntityTable<CalorieAdjustment, "id">;
   cardioSessions!: EntityTable<CardioSession, "id">;
   dailyMetrics!: EntityTable<DailyMetric, "id">;
+  /** Lokaler Sync-Stand: Hash je Zeile beim letzten Abgleich (nicht im Backup). */
+  syncState!: EntityTable<{ key: string; hash: string }, "key">;
 
   constructor(name = DB_NAME) {
     super(name);
@@ -93,6 +95,7 @@ export class FitnessDB extends Dexie {
     // v5: Körperwerte und Anpassungen
     this.version(5).stores({ weightLogs: "id", measurements: "id", progressPhotos: "id, date", adjustments: "id, date" });
     this.version(6).stores({ cardioSessions: "id, startedAt", dailyMetrics: "id" });
+    this.version(7).stores({ syncState: "key" });
   }
 
   get allTables() {

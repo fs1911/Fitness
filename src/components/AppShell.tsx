@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import * as React from "react";
 import { db } from "@/data";
 import { ensureSeeded } from "@/data/seed/seed";
+import { useSyncManager } from "@/data/sync";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -56,6 +57,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       cancelled = true;
     };
   }, []);
+
+  // Sync erst, wenn die lokale Datenbank geöffnet und geseedet ist.
+  useSyncManager(state === "ready");
 
   const inTraining = pathname.startsWith("/training");
 

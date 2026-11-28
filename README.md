@@ -102,6 +102,16 @@ Erreichbar über **Mehr → Cardio**.
 - **Wochenübersicht:** Zone-2-Einheiten (Ziel 3 à 30–45 Min.), Gesamtminuten, Schritte (Ziel 8'000–10'000), Ruhepuls-Schnitt gegenüber der Vorwoche. Cardio-kcal sind nur informativ und verändern das Essensziel nicht.
 - **Apple Health / HealthKit ist nicht umgesetzt.** Eine Web-App hat keinen Zugriff auf HealthKit. Eine spätere Erweiterung wäre über einen Capacitor-Wrapper (native iOS-Hülle um diese App) mit einem HealthKit-Plugin möglich, das als weiterer `WearableProvider` dieselben `CardioInput`-Datensätze liefert. Duplikatprüfung und Validierung greifen dann automatisch.
 
+## Konto und Sync (Supabase)
+
+Optional über **Einstellungen → Konto und Sync** (Login per E-Mail-Link). Ohne Login bleibt alles lokal.
+
+- **Server:** Supabase-Projekt „Fitness“. Migration `supabase/migrations/20261128120000_sync_records.sql`: Tabelle `sync_records` (eine Zeile pro lokalem Datensatz: Tabelle, ID, JSON, Löschmarke, `updated_at` als Serverzeit) mit Row-Level-Security – jeder Nutzer liest und schreibt nur `user_id = auth.uid()`. Bilder (Geräte- und Fortschrittsfotos) liegen im privaten Bucket `user-files` unter `{user_id}/{tabelle}/{id}`, Policies auf den eigenen Ordner.
+- **Client:** `src/data/sync/engine.ts` (reine Logik, mit Fake-Server getestet), `supabase.ts` (Adapter), `index.ts` (Login, Status, automatischer Sync beim Start, alle 2 Min. und beim Verlassen der App).
+- **Änderungserkennung** über Hashes je Zeile (lokale Tabelle `syncState`, nicht im Backup); Löschungen = seit dem letzten Sync verschwundene Zeilen. Konflikte: Die noch nicht hochgeladene lokale Änderung gewinnt; nie synchronisierte Zeilen (z. B. Startdaten eines neuen Geräts) übernimmt der Server.
+- Ausschlüsse und Lieblingszutaten haben geräteunabhängige IDs (Migration `stable-food-ids-v1`), damit sie nicht doppelt entstehen.
+- Öffentliche Werte (Projekt-URL, Publishable Key) stehen in `.env.production`; das ist kein Geheimnis, der Datenzugriff ist durch RLS geschützt. Einstellung im Supabase-Dashboard: *Authentication → URL Configuration* → Site URL und Redirect-URL der App.
+
 ## Architektur
 
 | Schicht | Ort | Inhalt |

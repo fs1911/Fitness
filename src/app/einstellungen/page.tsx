@@ -5,6 +5,7 @@ import { ProgramSettings } from "@/components/ProgramSettings";
 import { MedicalNotice } from "@/components/nutrition/MedicalNotice";
 import { Button } from "@/components/ui/button";
 import { Card, SectionTitle } from "@/components/ui/card";
+import { AccountSync } from "@/components/AccountSync";
 import { ConfirmDialog } from "@/components/ui/confirm";
 import { Checkbox, Field, Input } from "@/components/ui/input";
 import { repos } from "@/data";
@@ -104,6 +105,11 @@ export default function SettingsPage() {
           </p>
         )}
       </Card>
+
+      <SectionTitle>
+        <span id="konto">Konto und Sync</span>
+      </SectionTitle>
+      <AccountSync />
 
       <SectionTitle>
         <span id="backup">Datensicherung</span>

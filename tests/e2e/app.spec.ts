@@ -313,7 +313,7 @@ test("Cardio: manuell erfassen, Garmin-CSV importieren mit Duplikat, Zone 2", as
   await page.getByRole("link", { name: "Mehr" }).click();
   await page.getByRole("link", { name: /Cardio/ }).click();
   await expect(page.getByRole("heading", { name: "Cardio" })).toBeVisible();
-  await expect(page.getByText(/Foto-Erkennung braucht das Backend/)).toBeVisible();
+  await expect(page.getByText(/Foto vom Display/)).toBeVisible();
   await expect(page.getByText(/Garmin-Verbindung ist nicht aktiviert/)).toBeVisible();
 
   await page.getByLabel("Datum", { exact: true }).first().fill("2026-11-24");
@@ -344,4 +344,14 @@ test("Cardio: manuell erfassen, Garmin-CSV importieren mit Duplikat, Zone 2", as
 
   await page.getByRole("radio", { name: "Zone 2" }).click();
   await expect(page.getByText(/Aktuell: \d+–\d+ Schläge/)).toBeVisible();
+});
+
+test("Konto und Sync: Login-Formular, ohne Login bleibt alles lokal", async ({ page }) => {
+  await page.goto("/einstellungen/");
+  await expect(page.getByRole("heading", { name: /Konto und Sync/ })).toBeVisible();
+  await page.getByLabel("E-Mail").fill("a@b");
+  await page.getByRole("button", { name: "Login-Link senden" }).click();
+  await expect(page.getByText("Bitte eine gültige E-Mail-Adresse eingeben.")).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Mit Login synchronisieren" })).toBeVisible();
 });

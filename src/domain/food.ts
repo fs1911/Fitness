@@ -274,3 +274,11 @@ export interface CalorieAdjustment {
   status: "accepted" | "rejected";
   createdAt: string;
 }
+
+/** Stabile IDs (gleich auf allen Geräten), damit der Sync gleiche Einträge zusammenführt. */
+export function exclusionId(term: string): string {
+  return `excl-${term.trim().toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-")}`;
+}
+export function ingredientPrefId(ingredientId: string): string {
+  return `pref-${ingredientId}`;
+}

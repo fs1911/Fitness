@@ -14,6 +14,7 @@ import { suggestNextSplit } from "@/domain/metrics";
 import { plannedFor, plannedTrainingsPerWeek, programPhase, trainingStreak } from "@/domain/program";
 import { DAY_PLAN_LABELS, PROGRAM_PHASE_LABELS } from "@/domain/types";
 import { useActiveSession, useNow, useSettings } from "@/hooks/useData";
+import { useSyncStatus } from "@/data/sync";
 
 function useHomeData() {
   return useLiveQuery(async () => {
@@ -86,6 +87,7 @@ export default function HomePage() {
   const active = useActiveSession();
   const settings = useSettings();
   const now = useNow(30000);
+  const sync = useSyncStatus();
 
   if (!data || active === undefined) return <p className="py-10 text-center text-muted">Lädt …</p>;
   const todayPlan = plannedFor(settings?.weekPlan);
@@ -231,21 +233,36 @@ export default function HomePage() {
         </Card>
       )}
 
+      {sync.email ? (
+        <div className="mt-6 rounded-2xl border border-border p-4 text-sm">
+          <p className="font-medium">Daten synchronisiert</p>
+          <p className="mt-1 text-muted">
+            Gespeichert auf diesem Gerät und privat in deinem Konto ({sync.email}).{" "}
+            {sync.error ? `Letzter Sync fehlgeschlagen: ${sync.error}` : ""}
+          </p>
+        </div>
+      ) : (
       <div className="mt-6 rounded-2xl border border-border p-4 text-sm">
-        <p className="flex items-center gap-2 font-medium">
-          <AlertTriangle className="size-4 text-warning" aria-hidden /> Daten nur auf diesem Gerät
-        </p>
-        <p className="mt-1 text-muted">
-          Alle Trainings werden lokal in diesem Browser gespeichert – nicht in der Cloud. Wenn Browserdaten gelöscht
-          werden, sind sie weg.{" "}
-          {daysSinceBackup === null
-            ? "Du hast noch kein Backup erstellt."
-            : `Letztes Backup vor ${daysSinceBackup} Tag${daysSinceBackup === 1 ? "" : "en"}.`}
-        </p>
-        <Button asChild size="sm" variant="outline" className="mt-3">
-          <Link href="/einstellungen/#backup">Backup erstellen</Link>
-        </Button>
-      </div>
+          <p className="flex items-center gap-2 font-medium">
+            <AlertTriangle className="size-4 text-warning" aria-hidden /> Daten nur auf diesem Gerät
+          </p>
+          <p className="mt-1 text-muted">
+            Alle Trainings werden lokal in diesem Browser gespeichert – nicht in der Cloud. Wenn Browserdaten gelöscht
+            werden, sind sie weg.{" "}
+            {daysSinceBackup === null
+              ? "Du hast noch kein Backup erstellt."
+              : `Letztes Backup vor ${daysSinceBackup} Tag${daysSinceBackup === 1 ? "" : "en"}.`}
+          </p>
+          <Button asChild size="sm" variant="outline" className="mt-3">
+            <Link href="/einstellungen/#backup">Backup erstellen</Link>
+          </Button>
+          {sync.configured && (
+            <Button asChild size="sm" variant="ghost" className="mt-3 ml-2">
+              <Link href="/einstellungen/#konto">Mit Login synchronisieren</Link>
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

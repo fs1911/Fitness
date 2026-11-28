@@ -10,6 +10,8 @@ import {
   type MealPlanEntry,
   type MealSlot,
   type Per100,
+  exclusionId,
+  ingredientPrefId,
 } from "@/domain/food";
 import type { DishDraft } from "@/domain/mealGenerator";
 import { type FitnessDB, newId, nowIso } from "../db";
@@ -112,7 +114,7 @@ export function createFoodRepository(db: FitnessDB) {
       const exists = await db.foodPrefs.where("ingredientId").equals(ingredientId).first();
       if (exists) return exists;
       const now = nowIso();
-      const pref = { id: newId(), kind: "ingredient" as const, ingredientId, favorite: false, createdAt: now, updatedAt: now };
+      const pref = { id: ingredientPrefId(ingredientId), kind: "ingredient" as const, ingredientId, favorite: false, createdAt: now, updatedAt: now };
       await db.foodPrefs.add(pref);
       return pref;
     },
@@ -149,7 +151,7 @@ export function createFoodRepository(db: FitnessDB) {
       const existing = await repo.exclusionTerms();
       if (existing.some((e) => e.toLowerCase() === t.toLowerCase())) return;
       await db.transaction("rw", db.exclusions, db.foodPrefs, db.ingredients, async () => {
-        await db.exclusions.add({ id: newId(), term: t, createdAt: nowIso() });
+        await db.exclusions.put({ id: exclusionId(t), term: t, createdAt: nowIso() });
         const prefs = await db.foodPrefs.toArray();
         for (const p of prefs) {
           const ing = p.ingredientId ? await db.ingredients.get(p.ingredientId) : undefined;
