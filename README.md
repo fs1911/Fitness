@@ -57,6 +57,16 @@ npm run build && npm run test:e2e   # Playwright gegen den statischen Build
 - **Hinweis:** Vor dem Start ärztlicher Check (Blutdruck, Blutzucker, Blutfette). Die App stellt keine Diagnosen.
 - **Navigation:** Heute · Training · Ernährung · Fortschritt · Mehr (Verlauf, Geräte, Einstellungen).
 
+## Ernährung: Zutaten, Vorlieben und Gerichte-Generator
+
+- **Zutatendatenbank** (`src/data/seed/ingredients.ts`, Dexie v3 `ingredients`): ca. 40 Zutaten mit kcal/Protein/KH/Fett pro 100 g Rohgewicht, Packungsgrösse, Supermarkt-Abteilung, Haltbarkeit gekocht, „frisch besser“, Garmethode/-zeit und Portionsgrenzen. **Generische Richtwerte** (gerundet), keine produktspezifischen Migros-/Coop-Angaben. Eigene Zutaten mit Etikettwerten lassen sich ergänzen (Plausibilitätsprüfung kcal ↔ Makros).
+- **Lieblingsliste** (`foodPrefs`): Zutaten und ganze Lieblingsgerichte, Favorit-Markierung. Start mit den Beispielen aus der Vorgabe.
+- **Ausschlussliste** (`exclusions`, Standard: Zucchetti, Aubergine, Champignons, Magerquark, Nüsse, Skyr, Haferflocken, Porridge, Lachs). Prüfung mit Synonymen (z. B. Nüsse → Mandel, Haselnuss), hart im Code: vor der Auswahl, beim Hinzufügen von Favoriten/eigenen Zutaten und als letzte Kontrolle jedes Generator-Ergebnisses.
+- **Generator** (`src/domain/mealGenerator.ts`, deterministisch mit Seed): wählt Protein, Kohlenhydrat und Gemüse aus der Lieblingsliste (mittags nur gegarte Proteine), löst die Rohgewichte für Protein, Kohlenhydrate und Fett (Öl als Fettquelle), rundet und akzeptiert nur Ergebnisse mit allen Werten innerhalb ±5 % und höchstens 30 Min. aktiver Zeit. Gleiche Protein/Kohlenhydrat-Kombination höchstens 2× in 7 Tagen. Rezeptdetails: Zutaten mit Rohgewichten, Würzvorschlag, Schritte mit Zeitplan (lange Garzeiten zuerst, Rest parallel), Haltbarkeit und „meal-prep-tauglich“.
+- **Abend-Standardvorlage** (`mealTemplates`): 500 g Hüttenkäse, 100 g Bündnerfleisch, Vollkornbrot, Gurke, Cherrytomaten, Banane, Honig; Brot und Banane werden auf kcal und Kohlenhydrate angepasst. Abweichungen bei Protein/Fett werden angezeigt, nicht versteckt.
+- **Bearbeiten:** behalten (sperren), tauschen (andere Kombination), Portion 80–120 %, Favorit. Tagesplan in `mealPlans`, Gerichte in `dishes`; Makros werden immer aus den gespeicherten Rohgewichten berechnet.
+- **KI-Rezeptideen** folgen mit dem Supabase-Backend; der regelbasierte Generator funktioniert ohne Schlüssel.
+
 ## Architektur
 
 | Schicht | Ort | Inhalt |

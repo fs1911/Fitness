@@ -207,7 +207,41 @@ test("Ernährung: Profil erfassen und Zielwerte sehen", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Ernährung", exact: true })).toBeVisible();
   await expect(page.getByText(/kcal/).first()).toBeVisible();
   await expect(page.getByText("Mittag · 12:00")).toBeVisible();
+  await page.getByRole("radio", { name: "Ziele" }).click();
+  await expect(page.getByText("Tagesziel")).toBeVisible();
   await expect(page.getByText(/ärztlicher Check/).first()).toBeVisible();
   await page.getByRole("link", { name: "Mehr" }).click();
   await expect(page.getByRole("link", { name: /Verlauf/ })).toBeVisible();
+});
+
+test("Ernährung: Gericht erzeugen, behalten, tauschen; Ausschluss greift", async ({ page }) => {
+  await page.goto("/ernaehrung/");
+  await page.getByRole("button", { name: /Profil speichern/ }).click(); // Startwerte übernehmen
+  const lunch = page.getByRole("region", { name: "Mittag" });
+  await lunch.getByRole("button", { name: "Gericht vorschlagen" }).click();
+  await expect(lunch.getByRole("heading", { level: 3 })).toBeVisible();
+  await expect(lunch.getByText("Zutaten (Rohgewicht)")).toBeVisible();
+  await lunch.getByRole("button", { name: "Behalten" }).click();
+  await expect(lunch.getByRole("button", { name: "Tauschen" })).toBeDisabled();
+  await lunch.getByRole("button", { name: "Entsperren" }).click();
+  const before = await lunch.getByRole("heading", { level: 3 }).textContent();
+  await lunch.getByRole("button", { name: "Tauschen" }).click();
+  await expect(lunch.getByRole("heading", { level: 3 })).not.toHaveText(before ?? "");
+
+  const dinner = page.getByRole("region", { name: "Abend" });
+  await dinner.getByRole("button", { name: "Abend-Standardvorlage" }).click();
+  await expect(dinner.getByText("Hüttenkäse", { exact: true })).toBeVisible();
+
+  await page.getByRole("radio", { name: "Ausschlüsse" }).click();
+  await page.getByLabel("Zutat ausschliessen").fill("Reis");
+  await page.getByRole("button", { name: "Ausschluss hinzufügen" }).click();
+  await page.getByRole("radio", { name: "Zutaten" }).click();
+  await expect(page.getByText("Pouletbrust")).toBeVisible();
+  await expect(page.getByText(/^Reis$/)).toHaveCount(0);
+
+  await page.getByRole("radio", { name: "Gerichte" }).click();
+  for (let i = 0; i < 3; i++) {
+    await lunch.getByRole("button", { name: "Tauschen" }).click();
+    await expect(lunch.locator("li", { hasText: /^Reis/ })).toHaveCount(0);
+  }
 });

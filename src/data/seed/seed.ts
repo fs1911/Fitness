@@ -3,6 +3,8 @@ import { SPLIT_MUSCLE_GROUPS, type TemplateSlot, type WorkoutTemplate } from "@/
 import { type FitnessDB, newId, nowIso } from "../db";
 import { DEFAULT_DELOAD_AFTER_WEEKS, DEFAULT_WEEK_PLAN } from "@/domain/program";
 import { toDateInputValue } from "@/domain/format";
+import { DEFAULT_EXCLUSIONS } from "@/domain/food";
+import { SEED_EVENING_TEMPLATE, SEED_FAVORITE_INGREDIENTS, SEED_INGREDIENTS } from "./ingredients";
 import type { Device } from "@/domain/types";
 import {
   EXERCISE_CUES,
@@ -30,6 +32,7 @@ export const MIGRATION_HIP = "migration:hip-add-abd-v1";
 export const MIGRATION_HIP_LABELS = "migration:hip-labels-v1";
 export const MIGRATION_LAT_VARIANTS = "migration:lat-variants-v1";
 export const MIGRATION_PLAN_V2 = "migration:plan-v2";
+export const MIGRATION_NUTRITION_V1 = "migration:nutrition-v1";
 
 /** Frühere Seed-Namen → nur diese werden automatisch umbenannt. */
 const HIP_LABEL_UPDATES = [
@@ -192,6 +195,7 @@ export async function applyMigrations(db: FitnessDB): Promise<void> {
   await applyHipLabels(db);
   await applyLatVariants(db);
   await applyPlanV2(db);
+  await applyNutritionV1(db);
 }
 
 /**
@@ -456,6 +460,58 @@ async function applyPlanV2(db: FitnessDB): Promise<void> {
       }
 
       await db.meta.put({ key: MIGRATION_PLAN_V2, value: now });
+    },
+  );
+}
+
+/**
+ * Ernährung: Zutatendatenbank (generische Richtwerte), Standard-Ausschlussliste,
+ * Start-Lieblingsliste und Abend-Standardvorlage. Bestehendes bleibt unverändert.
+ */
+async function applyNutritionV1(db: FitnessDB): Promise<void> {
+  await db.transaction(
+    "rw",
+    [db.meta, db.ingredients, db.exclusions, db.foodPrefs, db.mealTemplates],
+    async () => {
+      if (await db.meta.get(MIGRATION_NUTRITION_V1)) return;
+      const now = nowIso();
+      for (const s of SEED_INGREDIENTS) {
+        if (await db.ingredients.get(s.id)) continue;
+        await db.ingredients.add({
+          ...s,
+          aliases: s.aliases ?? [],
+          freshBetter: !!s.freshBetter,
+          source: "generic",
+          isSeed: true,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+      if ((await db.exclusions.count()) === 0) {
+        await db.exclusions.bulkAdd(DEFAULT_EXCLUSIONS.map((term) => ({ id: newId(), term, createdAt: now })));
+      }
+      if ((await db.foodPrefs.count()) === 0) {
+        await db.foodPrefs.bulkAdd(
+          SEED_FAVORITE_INGREDIENTS.map((ingredientId) => ({
+            id: newId(),
+            kind: "ingredient" as const,
+            ingredientId,
+            favorite: false,
+            createdAt: now,
+            updatedAt: now,
+          })),
+        );
+      }
+      if (!(await db.mealTemplates.get("abend-standard"))) {
+        await db.mealTemplates.add({
+          id: "abend-standard",
+          slot: "abend",
+          name: "Abend-Standard: Hüttenkäse-Teller",
+          items: SEED_EVENING_TEMPLATE,
+          updatedAt: now,
+        });
+      }
+      await db.meta.put({ key: MIGRATION_NUTRITION_V1, value: now });
     },
   );
 }

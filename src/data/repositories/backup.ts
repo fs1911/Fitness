@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { formatDate, formatTime } from "@/domain/format";
 import { DEVICE_BRANDS, MUSCLE_GROUPS, SESSION_STATUS_LABELS } from "@/domain/types";
+import { DEPARTMENTS, FOOD_CATEGORIES } from "@/domain/food";
 import type { FitnessDB } from "../db";
 import { profileSchema } from "./profile";
 import { nowIso } from "../db";
@@ -207,6 +208,78 @@ const image = z.object({
   createdAt: iso,
 });
 
+// ---------- Ernährung ----------
+const per100 = z.object({
+  kcal: z.number().min(0).max(950),
+  protein: z.number().min(0).max(100),
+  carbs: z.number().min(0).max(100),
+  fat: z.number().min(0).max(100),
+});
+const ingredientSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  aliases: z.array(z.string()),
+  category: z.enum(FOOD_CATEGORIES),
+  per100,
+  packSizeG: z.number().positive().optional(),
+  department: z.enum(DEPARTMENTS),
+  shelfLifeDays: z.number().min(0).max(365),
+  freshBetter: z.boolean(),
+  cookMethod: z.enum(["braten", "kochen", "ofen", "daempfen", "roh", "keine"]),
+  cookMinutes: z.number().min(0).max(240),
+  minG: z.number().min(0),
+  maxG: z.number().min(0),
+  defaultG: z.number().min(0).optional(),
+  source: z.enum(["generic", "own"]),
+  isSeed: z.boolean(),
+  createdAt: iso,
+  updatedAt: iso,
+});
+const foodPrefSchema = z.object({
+  id: z.string().min(1),
+  kind: z.enum(["ingredient", "dish"]),
+  ingredientId: z.string().optional(),
+  dishName: z.string().optional(),
+  dishIngredientIds: z.array(z.string()).optional(),
+  favorite: z.boolean(),
+  createdAt: iso,
+  updatedAt: iso,
+});
+const slotEnum = z.enum(["mittag", "abend"]);
+const dishSchema = z.object({
+  id: z.string().min(1),
+  slot: slotEnum,
+  name: z.string().min(1),
+  items: z.array(z.object({ ingredientId: z.string().min(1), name: z.string(), grams: z.number().min(0).max(3000), per100 })),
+  seasoning: z.array(z.string()),
+  steps: z.array(z.object({ startMin: z.number().min(0), durationMin: z.number().min(0), active: z.boolean(), text: z.string() })),
+  activeMinutes: z.number().min(0),
+  totalMinutes: z.number().min(0),
+  shelfLifeDays: z.number().min(0),
+  mealPrepOk: z.boolean(),
+  freshBetter: z.boolean(),
+  source: z.enum(["regel", "vorlage", "ki"]),
+  favorite: z.boolean(),
+  createdAt: iso,
+  updatedAt: iso,
+});
+const mealPlanSchema = z.object({
+  id: z.string().min(1),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  slot: slotEnum,
+  dishId: z.string().min(1),
+  locked: z.boolean(),
+  portionFactor: z.number().min(0.5).max(2),
+  updatedAt: iso,
+});
+const mealTemplateSchema = z.object({
+  id: z.literal("abend-standard"),
+  slot: slotEnum,
+  name: z.string(),
+  items: z.array(z.object({ ingredientId: z.string().min(1), grams: z.number().min(0).max(1500), adjustable: z.boolean() })),
+  updatedAt: iso,
+});
+
 export const backupSchema = z
   .object({
     app: z.literal(BACKUP_APP_ID),
@@ -225,6 +298,13 @@ export const backupSchema = z
       images: z.array(image),
       // ab Schema mit Ernährungsprofil; ältere Backups enthalten es nicht
       profile: z.array(profileSchema).optional().default([]),
+      // Ernährung (ab Schema v3); ältere Backups enthalten sie nicht
+      ingredients: z.array(ingredientSchema).optional().default([]),
+      foodPrefs: z.array(foodPrefSchema).optional().default([]),
+      exclusions: z.array(z.object({ id: z.string().min(1), term: z.string().min(1), createdAt: iso })).optional().default([]),
+      dishes: z.array(dishSchema).optional().default([]),
+      mealPlans: z.array(mealPlanSchema).optional().default([]),
+      mealTemplates: z.array(mealTemplateSchema).optional().default([]),
     }),
   })
   .superRefine((b, ctx) => {
@@ -281,7 +361,7 @@ function csvCell(v: string | number | boolean | null | undefined): string {
 export function createBackupRepository(db: FitnessDB) {
   const repo = {
     async exportBackup(): Promise<Backup> {
-      const [devices, exercises, exerciseSettings, templates, templateSlots, sessions, sessionExercises, sets, settings, images, profile] =
+      const [devices, exercises, exerciseSettings, templates, templateSlots, sessions, sessionExercises, sets, settings, images, profile, ingredients, foodPrefs, exclusions, dishes, mealPlans, mealTemplates] =
         await Promise.all([
           db.devices.toArray(),
           db.exercises.toArray(),
@@ -294,6 +374,12 @@ export function createBackupRepository(db: FitnessDB) {
           db.settings.toArray(),
           db.deviceImages.toArray(),
           db.profile.toArray(),
+          db.ingredients.toArray(),
+          db.foodPrefs.toArray(),
+          db.exclusions.toArray(),
+          db.dishes.toArray(),
+          db.mealPlans.toArray(),
+          db.mealTemplates.toArray(),
         ]);
       return {
         app: BACKUP_APP_ID,
@@ -310,6 +396,12 @@ export function createBackupRepository(db: FitnessDB) {
           sets,
           settings,
           profile,
+          ingredients,
+          foodPrefs,
+          exclusions,
+          dishes,
+          mealPlans,
+          mealTemplates,
           images: images.map((i) => ({
             id: i.id,
             mimeType: i.mimeType,
@@ -367,6 +459,12 @@ export function createBackupRepository(db: FitnessDB) {
         await db.sets.bulkAdd(d.sets);
         await db.settings.bulkAdd(d.settings);
         await db.profile.bulkAdd(d.profile ?? []);
+        await db.ingredients.bulkAdd(d.ingredients ?? []);
+        await db.foodPrefs.bulkAdd(d.foodPrefs ?? []);
+        await db.exclusions.bulkAdd(d.exclusions ?? []);
+        await db.dishes.bulkAdd(d.dishes ?? []);
+        await db.mealPlans.bulkAdd(d.mealPlans ?? []);
+        await db.mealTemplates.bulkAdd(d.mealTemplates ?? []);
         await db.deviceImages.bulkAdd(
           d.images.map((i) => ({
             id: i.id,
