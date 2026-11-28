@@ -87,69 +87,6 @@ export const cardioInputSchema = z.object({
   rawRef: z.string().max(300).optional(),
 });
 
-// ---------- Foto-Erkennung ----------
-
-/**
- * Antwortschema des Vision-Modells: Einheiten fest im Feldnamen,
- * fehlende oder unsichere Werte als null – nie geraten.
- */
-export const photoResultSchema = z.object({
-  device_type: z.enum(["laufband", "crosstrainer", "ergometer", "rudergeraet", "unbekannt"]).nullable(),
-  duration_min: z.number().nullable(),
-  distance_km: z.number().nullable(),
-  kcal: z.number().nullable(),
-  avg_hr_bpm: z.number().nullable(),
-  incline_pct: z.number().nullable(),
-  resistance_level: z.number().nullable(),
-  speed_kmh: z.number().nullable(),
-  /** Felder, die das Modell als unsicher gelesen meldet. */
-  uncertain_fields: z.array(z.string()).default([]),
-});
-export type PhotoResult = z.infer<typeof photoResultSchema>;
-
-export interface PhotoParseResult {
-  values: Partial<Pick<CardioInput, "type" | "durationMin" | "distanceKm" | "kcal" | "avgHr" | "inclinePct" | "resistance" | "speedKmh">>;
-  /** Felder mit Hinweis „bitte prüfen“ (unsicher oder unplausibel verworfen). */
-  uncertain: string[];
-  /** Felder, die wegen fehlender Plausibilität geleert wurden. */
-  rejected: string[];
-}
-
-/**
- * Prüft die Modellantwort strikt. Ungültiges JSON oder Schemafehler → alle Felder leer.
- * Unplausible Werte werden verworfen (leeres Feld statt geratener Zahl).
- */
-export function parsePhotoResult(raw: unknown): PhotoParseResult {
-  let obj = raw;
-  if (typeof raw === "string") {
-    try {
-      obj = JSON.parse(raw);
-    } catch {
-      return { values: {}, uncertain: [], rejected: ["antwort"] };
-    }
-  }
-  const parsed = photoResultSchema.safeParse(obj);
-  if (!parsed.success) return { values: {}, uncertain: [], rejected: ["antwort"] };
-  const r = parsed.data;
-  const values: PhotoParseResult["values"] = {};
-  const rejected: string[] = [];
-  const take = (field: string, v: number | null, key: keyof typeof LIMITS, set: (n: number) => void) => {
-    if (v === null) return;
-    const [min, max] = LIMITS[key];
-    if (Number.isFinite(v) && v >= min && v <= max) set(Math.round(v * 10) / 10);
-    else rejected.push(field);
-  };
-  take("duration_min", r.duration_min, "durationMin", (n) => (values.durationMin = n));
-  take("distance_km", r.distance_km, "distanceKm", (n) => (values.distanceKm = n));
-  take("kcal", r.kcal, "kcal", (n) => (values.kcal = Math.round(n)));
-  take("avg_hr_bpm", r.avg_hr_bpm, "hr", (n) => (values.avgHr = Math.round(n)));
-  take("incline_pct", r.incline_pct, "inclinePct", (n) => (values.inclinePct = n));
-  take("resistance_level", r.resistance_level, "resistance", (n) => (values.resistance = n));
-  take("speed_kmh", r.speed_kmh, "speedKmh", (n) => (values.speedKmh = n));
-  if (r.device_type && r.device_type !== "unbekannt") values.type = r.device_type;
-  return { values, uncertain: [...new Set([...r.uncertain_fields, ...rejected])], rejected };
-}
-
 // ---------- Zone 2 ----------
 
 export const DEFAULT_ZONE2 = { lowPct: 60, highPct: 70 };
