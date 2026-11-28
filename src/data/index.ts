@@ -2,6 +2,7 @@ import { db as defaultDb, type FitnessDB } from "./db";
 import { createBackupRepository } from "./repositories/backup";
 import { createDevicesRepository } from "./repositories/devices";
 import { createExercisesRepository } from "./repositories/exercises";
+import { createFoodRepository } from "./repositories/food";
 import { createProfileRepository } from "./repositories/profile";
 import { createProgressRepository } from "./repositories/progress";
 import { createSessionsRepository } from "./repositories/sessions";
@@ -24,6 +25,7 @@ export function createRepositories(db: FitnessDB) {
     backup: createBackupRepository(db),
     progress: createProgressRepository(db),
     profile: createProfileRepository(db),
+    food: createFoodRepository(db),
   };
 }
 

@@ -14,6 +14,8 @@ import type {
   WorkoutTemplate,
 } from "@/domain/types";
 
+import type { Dish, Exclusion, FoodPref, Ingredient, MealPlanEntry, MealTemplate } from "@/domain/food";
+
 export const DB_NAME = "cybex-split";
 
 export class FitnessDB extends Dexie {
@@ -29,6 +31,12 @@ export class FitnessDB extends Dexie {
   settings!: EntityTable<UserSettings, "id">;
   meta!: EntityTable<MetaEntry, "key">;
   profile!: EntityTable<UserProfile, "id">;
+  ingredients!: EntityTable<Ingredient, "id">;
+  foodPrefs!: EntityTable<FoodPref, "id">;
+  exclusions!: EntityTable<Exclusion, "id">;
+  dishes!: EntityTable<Dish, "id">;
+  mealPlans!: EntityTable<MealPlanEntry, "id">;
+  mealTemplates!: EntityTable<MealTemplate, "id">;
 
   constructor(name = DB_NAME) {
     super(name);
@@ -47,6 +55,15 @@ export class FitnessDB extends Dexie {
     });
     // v2: persönliches Profil (Ernährung)
     this.version(2).stores({ profile: "id" });
+    // v3: Zutaten, Vorlieben, Ausschlüsse, Gerichte, Tagesplan, Vorlagen
+    this.version(3).stores({
+      ingredients: "id, category, name",
+      foodPrefs: "id, kind, ingredientId",
+      exclusions: "id",
+      dishes: "id, slot, createdAt",
+      mealPlans: "id, date",
+      mealTemplates: "id",
+    });
   }
 
   get allTables() {
@@ -63,6 +80,12 @@ export class FitnessDB extends Dexie {
       this.settings,
       this.meta,
       this.profile,
+      this.ingredients,
+      this.foodPrefs,
+      this.exclusions,
+      this.dishes,
+      this.mealPlans,
+      this.mealTemplates,
     ];
   }
 }

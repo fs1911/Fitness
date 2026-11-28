@@ -13,18 +13,21 @@ type Draft = Record<
   string
 > & { sex: "m" | "w"; activityFactor: string };
 
+/** Startwerte aus der Vorgabe des Nutzers (privates Repository), im Formular änderbar. */
+const START_VALUES = { birthYear: 1992, heightCm: 195, weightKg: 162, goalWeightKg: 100, proteinPerKgGoal: 2.1 };
+
 function toDraft(p?: UserProfile): Draft {
   const lunch = p?.meals.find((m) => m.id === "mittag") ?? DEFAULT_MEALS[0];
   const dinner = p?.meals.find((m) => m.id === "abend") ?? DEFAULT_MEALS[1];
   return {
     sex: p?.sex ?? "m",
-    birthYear: p ? String(p.birthYear) : "",
-    heightCm: p ? String(p.heightCm) : "",
-    weightKg: p ? String(p.weightKg) : "",
-    goalWeightKg: p ? String(p.goalWeightKg) : "",
+    birthYear: String(p?.birthYear ?? START_VALUES.birthYear),
+    heightCm: String(p?.heightCm ?? START_VALUES.heightCm),
+    weightKg: String(p?.weightKg ?? START_VALUES.weightKg),
+    goalWeightKg: String(p?.goalWeightKg ?? START_VALUES.goalWeightKg),
     activityFactor: String(p?.activityFactor ?? 1.45),
     deficitPct: String(p?.deficitPct ?? 20),
-    proteinPerKgGoal: String(p?.proteinPerKgGoal ?? 2),
+    proteinPerKgGoal: String(p?.proteinPerKgGoal ?? START_VALUES.proteinPerKgGoal),
     fatMinG: String(p?.fatMinG ?? 70),
     fatMaxG: String(p?.fatMaxG ?? 90),
     lunchKcal: String(lunch.kcalSharePct),

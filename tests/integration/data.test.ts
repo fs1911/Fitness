@@ -898,3 +898,89 @@ describe("Ernährungsprofil", () => {
     expect(target.backup.parseBackup(JSON.stringify(old)).ok).toBe(true);
   });
 });
+
+describe("Ernährung: Zutaten, Lieblingsliste, Ausschlüsse, Tagesplan", () => {
+  const profileInput = {
+    sex: "m" as const,
+    birthYear: 1996,
+    heightCm: 180,
+    weightKg: 100,
+    goalWeightKg: 85,
+    activityFactor: 1.45,
+    deficitPct: 20,
+    proteinPerKgGoal: 2,
+    fatMinG: 70,
+    fatMaxG: 90,
+    meals: [
+      { id: "mittag" as const, name: "Mittag", time: "12:00", kcalSharePct: 55, proteinSharePct: 48 },
+      { id: "abend" as const, name: "Abend", time: "19:00", kcalSharePct: 45, proteinSharePct: 52 },
+    ],
+  };
+
+  it("Seed: Zutaten, Standard-Ausschlüsse, Start-Lieblingsliste und Abendvorlage", async () => {
+    const r = await freshRepos();
+    expect((await r.food.ingredients()).length).toBeGreaterThan(35);
+    expect(await r.food.exclusionTerms()).toEqual(expect.arrayContaining(["Lachs", "Nüsse", "Skyr"]));
+    expect(await r.food.favoriteIngredientIds()).toEqual(expect.arrayContaining(["ing-poulet", "ing-reis"]));
+    expect((await r.food.template())!.items).toHaveLength(7);
+  });
+
+  it("eigene Zutat: Etikettwerte geprüft, ausgeschlossene Namen abgelehnt", async () => {
+    const r = await freshRepos();
+    const ing = await r.food.addIngredient({
+      name: "Rindsentrecote",
+      category: "protein",
+      per100: { kcal: 150, protein: 22, carbs: 0, fat: 7 },
+      department: "Fleisch & Fisch",
+    });
+    expect(ing.source).toBe("own");
+    await expect(
+      r.food.addIngredient({ name: "Lachsfilet", category: "protein", per100: { kcal: 200, protein: 20, carbs: 0, fat: 13 }, department: "Fleisch & Fisch" }),
+    ).rejects.toThrow(/Ausschlussliste/);
+    await expect(
+      r.food.addIngredient({ name: "Unsinn", category: "protein", per100: { kcal: 10, protein: 50, carbs: 0, fat: 40 }, department: "Fleisch & Fisch" }),
+    ).rejects.toThrow(/kcal passen nicht/);
+  });
+
+  it("neuer Ausschluss entfernt passende Lieblingszutaten", async () => {
+    const r = await freshRepos();
+    await r.food.addExclusion("Reis");
+    expect(await r.food.favoriteIngredientIds()).not.toContain("ing-reis");
+    await expect(r.food.addFavoriteIngredient("ing-reis")).rejects.toThrow(/Ausschlussliste/);
+  });
+
+  it("Tagesplan: erzeugen, sperren, tauschen, Portion", async () => {
+    const { planMeal } = await import("@/data/nutritionService");
+    const r = await freshRepos();
+    await expect(planMeal(r, "2026-12-01", "mittag", "regel", 1)).rejects.toThrow(/Ernährungsprofil/);
+    await r.profile.save(profileInput);
+    const first = await planMeal(r, "2026-12-01", "mittag", "regel", 1);
+    expect(first.result.withinTolerance).toBe(true);
+    expect((await r.food.planEntry("2026-12-01", "mittag"))!.dishId).toBe(first.dish.id);
+
+    await r.food.setLocked("2026-12-01", "mittag", true);
+    await expect(planMeal(r, "2026-12-01", "mittag", "regel", 2)).rejects.toThrow(/gesperrt/);
+    await r.food.setLocked("2026-12-01", "mittag", false);
+
+    const swapped = await planMeal(r, "2026-12-01", "mittag", "regel", 2);
+    expect(swapped.result.combo).not.toBe(first.result.combo);
+
+    await r.food.setPortion("2026-12-01", "mittag", 1.5);
+    expect((await r.food.planEntry("2026-12-01", "mittag"))!.portionFactor).toBe(1.2);
+
+    const evening = await planMeal(r, "2026-12-01", "abend", "vorlage");
+    expect(evening.dish.source).toBe("vorlage");
+  });
+
+  it("Backup enthält Ernährungsdaten", async () => {
+    const r = await freshRepos();
+    await r.food.addExclusion("Thunfisch");
+    const json = await r.backup.exportBackupJson();
+    const target = await freshRepos();
+    const parsed = target.backup.parseBackup(json);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) await target.backup.importBackup(parsed.backup);
+    expect(await target.food.exclusionTerms()).toContain("Thunfisch");
+    expect((await target.food.ingredients()).length).toBeGreaterThan(35);
+  });
+});
