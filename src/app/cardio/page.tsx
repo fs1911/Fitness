@@ -1,22 +1,21 @@
 "use client";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Download, Info, Trash2 } from "lucide-react";
+import { Download, Info } from "lucide-react";
 import * as React from "react";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
-import { Badge, Card, EmptyState, SectionTitle } from "@/components/ui/card";
-import { ConfirmDialog } from "@/components/ui/confirm";
-import { Field, Input, Select } from "@/components/ui/input";
+import { Badge, Card, EmptyState } from "@/components/ui/card";
+import { Field, Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { repos } from "@/data";
-import type { ImportPreviewRow } from "@/data/repositories/cardio";
 import { useSyncStatus } from "@/data/sync";
 import { fetchGarmin } from "@/data/wearables";
-import { CARDIO_TYPE_LABELS, DEFAULT_ZONE2, isZone2, type CardioSession } from "@/domain/cardio";
+import { CARDIO_TYPE_LABELS, DEFAULT_ZONE2, cardioSummary, weeklyTotals, type CardioSession } from "@/domain/cardio";
 import { formatDate, formatNumber, formatTime, startOfWeek, toDateInputValue } from "@/domain/format";
-import type { GarminImport } from "@/domain/garmin";
+import { garminRange } from "@/domain/garmin";
 import { parseNumber } from "@/domain/parse";
 
-type Tab = "einheiten" | "einstellungen";
+type Tab = "uebersicht" | "einstellungen";
 
 function useZone2() {
   return useLiveQuery(() => repos.cardio.zone2(), []);
@@ -72,9 +71,8 @@ function WeekCard() {
 
 function GarminSync() {
   const sync = useSyncStatus();
-  const [days, setDays] = React.useState("7");
+  const last = useLiveQuery(() => repos.cardio.lastGarminFetch(), []);
   const [busy, setBusy] = React.useState(false);
-  const [preview, setPreview] = React.useState<{ rows: ImportPreviewRow[]; data: GarminImport } | null>(null);
   const [msg, setMsg] = React.useState<{ ok: boolean; text: string } | null>(null);
 
   if (!sync.email) {
@@ -86,83 +84,36 @@ function GarminSync() {
   }
   return (
     <Card>
-      <h2 className="flex items-center gap-2 font-semibold">
-        <Download className="size-4" aria-hidden /> Von Garmin abrufen
-      </h2>
-      <div className="mt-2 grid grid-cols-2 items-end gap-2">
-        <Field label="Zeitraum" htmlFor="g-days">
-          <Select id="g-days" value={days} onChange={(e) => setDays(e.target.value)}>
-            <option value="1">Heute</option>
-            <option value="7">Letzte 7 Tage</option>
-            <option value="14">Letzte 14 Tage</option>
-            <option value="31">Letzte 31 Tage</option>
-          </Select>
-        </Field>
-        <Button
-          variant="primary"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            setMsg(null);
-            setPreview(null);
-            try {
-              const to = new Date();
-              const from = new Date();
-              from.setDate(from.getDate() - (Number(days) - 1));
-              const data = await fetchGarmin(toDateInputValue(from), toDateInputValue(to));
-              setPreview({ rows: await repos.cardio.previewImport(data.activities), data });
-            } catch (err) {
-              setMsg({ ok: false, text: err instanceof Error ? err.message : "Fehler" });
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          {busy ? "Lädt …" : "Abrufen"}
-        </Button>
-      </div>
-      {preview && (
-        <div className="mt-3">
-          <p className="text-sm font-medium">
-            {preview.rows.length} Cardio-Einheit{preview.rows.length === 1 ? "" : "en"}, {preview.data.days.length} Tag
-            {preview.data.days.length === 1 ? "" : "e"} mit Schritten/Ruhepuls
-            {preview.data.skipped ? ` · ${preview.data.skipped} übersprungen (z. B. Krafttraining)` : ""}
-          </p>
-          <ul className="mt-1 divide-y divide-border text-sm">
-            {preview.rows.map((r, i) => (
-              <li key={i} className="py-2">
-                <p className="tabular">
-                  {formatDate(r.input.startedAt)}, {formatTime(r.input.startedAt)} · {CARDIO_TYPE_LABELS[r.input.type]} ·{" "}
-                  {formatNumber(r.input.durationMin)} Min.
-                  {r.input.distanceKm !== undefined ? ` · ${formatNumber(r.input.distanceKm)} km` : ""}
-                  {r.input.avgHr !== undefined ? ` · Ø ${r.input.avgHr} bpm` : ""}
-                </p>
-                <p className={r.duplicateOf ? "text-muted" : "text-success"}>{r.duplicateOf ? "Schon vorhanden – fehlende Werte werden ergänzt" : "Neu"}</p>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            <Button
-              variant="primary"
-              onClick={async () => {
-                const res = await repos.cardio.importRows(preview.rows);
-                for (const d of preview.data.days) {
-                  if (d.steps !== undefined || d.restingHr !== undefined) {
-                    await repos.cardio.logMetric(d.date, { steps: d.steps, restingHr: d.restingHr }, "garmin");
-                  }
-                }
-                setPreview(null);
-                setMsg({ ok: true, text: `${res.added} neu, ${res.merged} ergänzt, ${preview.data.days.length} Tageswerte übernommen.` });
-              }}
-            >
-              Übernehmen
-            </Button>
-            <Button onClick={() => setPreview(null)}>Verwerfen</Button>
-          </div>
-        </div>
-      )}
+      <Button
+        variant="primary"
+        size="lg"
+        className="w-full"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setMsg(null);
+          try {
+            const today = toDateInputValue(new Date());
+            const { from, to } = garminRange(await repos.cardio.lastGarminFetch(), today);
+            const res = await repos.cardio.importGarmin(await fetchGarmin(from, to), today);
+            setMsg({
+              ok: true,
+              text: res.added ? `${res.added} neue Einheit${res.added === 1 ? "" : "en"} – Distanz oben nachtragen.` : "Keine neuen Einheiten.",
+            });
+          } catch (err) {
+            setMsg({ ok: false, text: err instanceof Error ? err.message : "Fehler" });
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <Download aria-hidden /> {busy ? "Ruft ab …" : "Von Garmin abrufen"}
+      </Button>
+      <p className="mt-2 text-xs text-muted">
+        {last ? `Zuletzt abgerufen: ${formatDate(last)}. ` : ""}Holt alle neuen Einheiten seit dem letzten Abruf, dazu Schritte und Ruhepuls.
+      </p>
       {msg && (
-        <p role={msg.ok ? "status" : "alert"} className={`mt-2 text-sm ${msg.ok ? "text-success" : "text-danger"}`}>
+        <p role={msg.ok ? "status" : "alert"} className={`mt-1 text-sm ${msg.ok ? "text-success" : "text-danger"}`}>
           {msg.text}
         </p>
       )}
@@ -170,101 +121,167 @@ function GarminSync() {
   );
 }
 
-function DistanceEdit({ s }: { s: CardioSession }) {
-  const [v, setV] = React.useState(s.distanceKm !== undefined ? String(s.distanceKm).replace(".", ",") : "");
+const NEEDS_DISTANCE_SINCE = 60; // Tage: ältere Einheiten ohne Distanz nicht mehr nachfragen
+
+function DistanceRow({ s }: { s: CardioSession }) {
+  const [v, setV] = React.useState("");
   const [err, setErr] = React.useState<string | null>(null);
-  const [saved, setSaved] = React.useState(false);
   const id = `dist-${s.id}`;
+  const save = async (km: number) => {
+    const { id: _id, createdAt: _c, updatedAt: _u, ...input } = s;
+    void _id;
+    void _c;
+    void _u;
+    await repos.cardio.update(s.id, { ...input, distanceKm: km });
+  };
   return (
-    <form
-      className="mt-2 flex items-end gap-2"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        try {
-          const n = v.trim() ? parseNumber(v) : null;
-          if (v.trim() && n === null) throw new Error("Bitte Zahl eingeben, z. B. 4,2.");
-          const { id: _id, createdAt: _c, updatedAt: _u, ...input } = s;
-          void _id;
-          void _c;
-          void _u;
-          await repos.cardio.update(s.id, { ...input, distanceKm: n ?? undefined });
-          setErr(null);
-          setSaved(true);
-        } catch (er) {
-          setErr(er instanceof Error ? er.message : "Fehler");
-        }
-      }}
-    >
-      <Field label="Distanz (km)" htmlFor={id} className="flex-1" error={err}>
-        <Input
-          id={id}
-          inputMode="decimal"
-          value={v}
-          onChange={(e) => {
-            setV(e.target.value);
-            setSaved(false);
-          }}
-          placeholder="z. B. 4,2"
-        />
-      </Field>
-      <Button type="submit" size="sm">
-        {saved ? "✓" : "Speichern"}
-      </Button>
-    </form>
+    <li className="px-4 py-3">
+      <p className="tabular text-sm">
+        <span className="font-medium">{CARDIO_TYPE_LABELS[s.type]}</span> · {formatDate(s.startedAt)}, {formatTime(s.startedAt)} ·{" "}
+        {formatNumber(s.durationMin)} Min.
+      </p>
+      <form
+        className="mt-2 flex items-end gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          try {
+            const n = parseNumber(v);
+            if (n === null) throw new Error("Bitte Kilometer eingeben, z. B. 4,2.");
+            await save(n);
+          } catch (er) {
+            setErr(er instanceof Error ? er.message : "Fehler");
+          }
+        }}
+      >
+        <Field label="Distanz (km)" htmlFor={id} className="flex-1" error={err}>
+          <Input id={id} inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} placeholder="z. B. 4,2" />
+        </Field>
+        <Button type="submit" size="sm" variant="primary">
+          Speichern
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => save(0)} aria-label="Ohne Distanz abschliessen">
+          ohne
+        </Button>
+      </form>
+    </li>
   );
 }
 
-function Sessions() {
-  const sessions = useLiveQuery(() => repos.cardio.list(), []);
-  const z2 = useZone2();
-  const [del, setDel] = React.useState<CardioSession | null>(null);
-  if (!sessions) return null;
-  if (sessions.length === 0) {
+/** Nur Einheiten ohne Distanz; nach dem Speichern verschwinden sie aus der Liste. */
+function DistanceTodo() {
+  const open = useLiveQuery(async () => {
+    const since = Date.now() - NEEDS_DISTANCE_SINCE * 86400000;
+    return (await repos.cardio.list()).filter((s) => s.distanceKm === undefined && Date.parse(s.startedAt) >= since);
+  }, []);
+  if (!open || open.length === 0) return null;
+  return (
+    <Card className="border-warning/60 p-0">
+      <h2 className="px-4 pt-3 font-semibold">Distanz nachtragen ({open.length})</h2>
+      <p className="px-4 text-xs text-muted">„ohne“ = Gerät ohne Distanzanzeige (z. B. Crosstrainer).</p>
+      <ul className="divide-y divide-border">
+        {open.map((s) => (
+          <DistanceRow key={s.id} s={s} />
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+type Period = "woche" | "monat" | "jahr" | "gesamt";
+
+function periodStart(p: Period, now = new Date()): Date | null {
+  if (p === "woche") return startOfWeek(now);
+  if (p === "monat") return new Date(now.getFullYear(), now.getMonth(), 1);
+  if (p === "jahr") return new Date(now.getFullYear(), 0, 1);
+  return null;
+}
+
+function hm(min: number) {
+  const h = Math.floor(min / 60);
+  return h > 0 ? `${h} h ${min % 60} Min.` : `${min} Min.`;
+}
+
+function Overview() {
+  const [period, setPeriod] = React.useState<Period>("monat");
+  const data = useLiveQuery(async () => ({ sessions: await repos.cardio.list(), z2: await repos.cardio.zone2() }), []);
+  if (!data) return null;
+  if (data.sessions.length === 0) {
     return <EmptyState title="Noch keine Cardio-Einheiten">Rufe deine Einheiten oben von Garmin ab.</EmptyState>;
   }
+  const now = new Date();
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const sum = cardioSummary(data.sessions, periodStart(period, now), end, data.z2);
+  const weeks = weeklyTotals(data.sessions, 12, now).map((w) => ({ ...w, label: formatDate(w.weekStart).slice(0, 5) }));
   return (
-    <>
-      <SectionTitle>Einheiten</SectionTitle>
-      <Card className="p-0">
-        <ul className="divide-y divide-border">
-          {sessions.slice(0, 50).map((s) => {
-            const z = z2 ? isZone2(s.avgHr, z2) : null;
-            return (
-              <li key={s.id} className="px-4 py-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-medium">
-                      {CARDIO_TYPE_LABELS[s.type]} {z === true && s.durationMin >= 30 ? <Badge tone="success">Zone 2</Badge> : null}
-                    </p>
-                    <p className="tabular text-sm text-muted">
-                      {formatDate(s.startedAt)}, {formatTime(s.startedAt)} · {formatNumber(s.durationMin)} Min.
-                      {s.avgHr !== undefined ? ` · Ø ${s.avgHr} bpm` : ""}
-                      {s.kcal !== undefined ? ` · ${formatNumber(s.kcal)} kcal` : ""}
-                    </p>
-                  </div>
-                  <Button size="sm" variant="ghost" aria-label="Einheit löschen" onClick={() => setDel(s)}>
-                    <Trash2 aria-hidden />
-                  </Button>
-                </div>
-                <DistanceEdit s={s} />
-              </li>
-            );
-          })}
-        </ul>
-      </Card>
-      <ConfirmDialog
-        open={!!del}
-        onOpenChange={(o) => !o && setDel(null)}
-        title="Einheit löschen?"
-        description="Die Cardio-Einheit wird entfernt. Ein erneuter Garmin-Abruf holt sie wieder."
-        confirmLabel="Löschen"
-        danger
-        onConfirm={async () => {
-          if (del) await repos.cardio.remove(del.id);
-          setDel(null);
-        }}
+    <Card>
+      <h2 className="font-semibold">Übersicht</h2>
+      <Segmented
+        label="Zeitraum"
+        value={period}
+        onChange={setPeriod}
+        className="mt-2"
+        options={[
+          { value: "woche", label: "Woche" },
+          { value: "monat", label: "Monat" },
+          { value: "jahr", label: "Jahr" },
+          { value: "gesamt", label: "Gesamt" },
+        ]}
       />
-    </>
+      <dl className="tabular mt-3 grid grid-cols-2 gap-3">
+        {(
+          [
+            ["Distanz", `${formatNumber(sum.distanceKm)} km`],
+            ["Zeit", hm(sum.minutes)],
+            ["Einheiten", String(sum.sessions)],
+            ["Zone 2", `${sum.zone2Sessions} Einheit${sum.zone2Sessions === 1 ? "" : "en"}`],
+          ] as const
+        ).map(([k, v]) => (
+          <div key={k} className="rounded-xl bg-surface-2 p-3">
+            <dt className="text-xs text-muted">{k}</dt>
+            <dd className="text-lg font-semibold">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {sum.byType.length > 0 && (
+        <table className="tabular mt-3 w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs text-muted">
+              <th className="py-1 font-normal">Art</th>
+              <th className="py-1 text-right font-normal">Einh.</th>
+              <th className="py-1 text-right font-normal">Zeit</th>
+              <th className="py-1 text-right font-normal">km</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sum.byType.map((r) => (
+              <tr key={r.type} className="border-t border-border">
+                <td className="py-1.5">{CARDIO_TYPE_LABELS[r.type]}</td>
+                <td className="py-1.5 text-right">{r.sessions}</td>
+                <td className="py-1.5 text-right">{hm(r.minutes)}</td>
+                <td className="py-1.5 text-right">{formatNumber(r.distanceKm)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {sum.kcal > 0 && <p className="mt-2 text-xs text-muted">{formatNumber(sum.kcal)} kcal laut Garmin – nur zur Info, ändert dein Essensziel nicht.</p>}
+      <h3 className="mt-4 text-sm font-semibold">Kilometer pro Woche (12 Wochen)</h3>
+      <div className="mt-2 h-44" role="img" aria-label="Kilometer pro Woche der letzten 12 Wochen">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={weeks} margin={{ top: 4, right: 4, bottom: 0, left: -20 }}>
+            <CartesianGrid stroke="#2a303a" vertical={false} />
+            <XAxis dataKey="label" tick={{ fill: "#a3acb9", fontSize: 11 }} interval={2} />
+            <YAxis tick={{ fill: "#a3acb9", fontSize: 11 }} allowDecimals={false} />
+            <Tooltip
+              formatter={(v) => [`${formatNumber(Number(v))} km`, "Distanz"]}
+              labelFormatter={(l) => `Woche ab ${l}`}
+              contentStyle={{ background: "#14181f", border: "1px solid #2a303a", borderRadius: 12 }}
+            />
+            <Bar dataKey="km" fill="#0d9488" radius={[4, 4, 0, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </Card>
   );
 }
 
@@ -332,27 +349,29 @@ function Zone2Settings() {
 
 
 export default function CardioPage() {
-  const [tab, setTab] = React.useState<Tab>("einheiten");
+  const [tab, setTab] = React.useState<Tab>("uebersicht");
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Cardio</h1>
-      <WeekCard />
       <Segmented
         label="Bereich"
         value={tab}
         onChange={setTab}
         options={[
-          { value: "einheiten", label: "Einheiten" },
+          { value: "uebersicht", label: "Übersicht" },
           { value: "einstellungen", label: "Zone 2" },
         ]}
       />
-      {tab === "einheiten" && (
+      {tab === "uebersicht" ? (
         <>
           <GarminSync />
-          <Sessions />
+          <DistanceTodo />
+          <Overview />
+          <WeekCard />
         </>
+      ) : (
+        <Zone2Settings />
       )}
-      {tab === "einstellungen" && <Zone2Settings />}
     </div>
   );
 }

@@ -113,3 +113,21 @@ export function mapGarminResponse(raw: unknown): GarminImport {
   }
   return { activities, skipped, days: [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)) };
 }
+
+/**
+ * Abrufzeitraum für „Abrufen“: ab dem Tag vor dem letzten Abruf (spät synchronisierte
+ * Uhrendaten), beim ersten Mal die letzten 14 Tage; höchstens 31 Tage.
+ */
+export function garminRange(lastFetch: string | undefined, today: string): { from: string; to: string } {
+  const d = (s: string) => {
+    const [y, m, dd] = s.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, dd));
+  };
+  const iso = (x: Date) => x.toISOString().slice(0, 10);
+  const t = d(today);
+  const earliest = new Date(t.getTime() - 30 * 86400000);
+  let from = lastFetch && /^\d{4}-\d{2}-\d{2}$/.test(lastFetch) ? new Date(d(lastFetch).getTime() - 86400000) : new Date(t.getTime() - 13 * 86400000);
+  if (from < earliest) from = earliest;
+  if (from > t) from = t;
+  return { from: iso(from), to: today };
+}

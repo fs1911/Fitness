@@ -182,3 +182,74 @@ export function cardioWeek(
     kcal: inWeek.reduce((a, s) => a + (s.kcal ?? 0), 0),
   };
 }
+
+// ---------- Gesamtübersicht ----------
+
+export interface CardioSummary {
+  sessions: number;
+  minutes: number;
+  distanceKm: number;
+  kcal: number;
+  zone2Sessions: number;
+  byType: { type: CardioType; sessions: number; minutes: number; distanceKm: number }[];
+}
+
+/** Summen für einen Zeitraum [from, to) – from = null bedeutet „gesamt“. */
+export function cardioSummary(
+  sessions: Pick<CardioSession, "startedAt" | "type" | "durationMin" | "distanceKm" | "kcal" | "avgHr">[],
+  from: Date | null,
+  to: Date,
+  bounds: { low: number; high: number } | null,
+): CardioSummary {
+  const inRange = sessions.filter((s) => {
+    const t = new Date(s.startedAt);
+    return (!from || t >= from) && t < to;
+  });
+  const map = new Map<CardioType, { type: CardioType; sessions: number; minutes: number; distanceKm: number }>();
+  for (const s of inRange) {
+    const row = map.get(s.type) ?? { type: s.type, sessions: 0, minutes: 0, distanceKm: 0 };
+    row.sessions++;
+    row.minutes += s.durationMin;
+    row.distanceKm += s.distanceKm ?? 0;
+    map.set(s.type, row);
+  }
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  return {
+    sessions: inRange.length,
+    minutes: Math.round(inRange.reduce((a, s) => a + s.durationMin, 0)),
+    distanceKm: r1(inRange.reduce((a, s) => a + (s.distanceKm ?? 0), 0)),
+    kcal: Math.round(inRange.reduce((a, s) => a + (s.kcal ?? 0), 0)),
+    zone2Sessions: bounds ? inRange.filter((s) => s.durationMin >= 30 && isZone2(s.avgHr, bounds) === true).length : 0,
+    byType: [...map.values()]
+      .map((r) => ({ ...r, minutes: Math.round(r.minutes), distanceKm: r1(r.distanceKm) }))
+      .sort((a, b) => b.minutes - a.minutes),
+  };
+}
+
+/** Kilometer und Minuten pro Woche (Montag–Sonntag) für die letzten `weeks` Wochen, älteste zuerst. */
+export function weeklyTotals(
+  sessions: Pick<CardioSession, "startedAt" | "durationMin" | "distanceKm">[],
+  weeks: number,
+  now: Date = new Date(),
+): { weekStart: Date; km: number; minutes: number }[] {
+  const monday = new Date(now);
+  monday.setHours(0, 0, 0, 0);
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const out: { weekStart: Date; km: number; minutes: number }[] = [];
+  for (let i = weeks - 1; i >= 0; i--) {
+    const start = new Date(monday);
+    start.setDate(start.getDate() - 7 * i);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 7);
+    const w = sessions.filter((s) => {
+      const t = new Date(s.startedAt);
+      return t >= start && t < end;
+    });
+    out.push({
+      weekStart: start,
+      km: Math.round(w.reduce((a, s) => a + (s.distanceKm ?? 0), 0) * 10) / 10,
+      minutes: Math.round(w.reduce((a, s) => a + s.durationMin, 0)),
+    });
+  }
+  return out;
+}

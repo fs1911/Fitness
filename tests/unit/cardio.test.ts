@@ -4,10 +4,12 @@ import {
   isDuplicate,
   isZone2,
   mergeCardio,
+  cardioSummary,
+  weeklyTotals,
   zone2Bounds,
   type CardioInput,
 } from "@/domain/cardio";
-import { mapGarminResponse, mapGarminType } from "@/domain/garmin";
+import { garminRange, mapGarminResponse, mapGarminType } from "@/domain/garmin";
 
 
 describe("Duplikate", () => {
@@ -94,5 +96,33 @@ describe("Garmin Personal API", () => {
   it("leere oder fehlerhafte Antwort", () => {
     expect(mapGarminResponse({}).activities).toEqual([]);
     expect(() => mapGarminResponse({ activities: "x" })).toThrow();
+  });
+});
+
+describe("Gesamtübersicht", () => {
+  const S = [
+    { startedAt: new Date(2026, 10, 24, 7).toISOString(), type: "laufband" as const, durationMin: 40, distanceKm: 5, kcal: 400, avgHr: 120 },
+    { startedAt: new Date(2026, 10, 25, 7).toISOString(), type: "laufband" as const, durationMin: 30.4, distanceKm: 3.5, avgHr: 150 },
+    { startedAt: new Date(2026, 10, 10, 7).toISOString(), type: "velo" as const, durationMin: 60, distanceKm: 20, kcal: 500 },
+  ];
+  it("Zeitraum und Typen", () => {
+    const w = cardioSummary(S, new Date(2026, 10, 23), new Date(2026, 10, 30), { low: 112, high: 130 });
+    expect(w).toMatchObject({ sessions: 2, minutes: 70, distanceKm: 8.5, kcal: 400, zone2Sessions: 1 });
+    const all = cardioSummary(S, null, new Date(2027, 0, 1), null);
+    expect(all.sessions).toBe(3);
+    expect(all.byType[0]).toMatchObject({ type: "laufband", sessions: 2, distanceKm: 8.5 });
+  });
+  it("Wochensummen der letzten Wochen", () => {
+    const w = weeklyTotals(S, 3, new Date(2026, 10, 28));
+    expect(w.map((x) => x.km)).toEqual([20, 0, 8.5]);
+  });
+});
+
+describe("Garmin-Abrufzeitraum", () => {
+  it("erstes Mal 14 Tage, danach ab dem Tag vor dem letzten Abruf, max. 31 Tage", () => {
+    expect(garminRange(undefined, "2026-11-28")).toEqual({ from: "2026-11-15", to: "2026-11-28" });
+    expect(garminRange("2026-11-27", "2026-11-28")).toEqual({ from: "2026-11-26", to: "2026-11-28" });
+    expect(garminRange("2026-11-28", "2026-11-28")).toEqual({ from: "2026-11-27", to: "2026-11-28" });
+    expect(garminRange("2026-06-01", "2026-11-28")).toEqual({ from: "2026-10-29", to: "2026-11-28" });
   });
 });
