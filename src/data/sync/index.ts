@@ -63,6 +63,16 @@ export async function sendLoginLink(email: string) {
   if (error) throw new Error(`Login-Link konnte nicht gesendet werden: ${error.message}`);
 }
 
+/** Login mit dem 6-stelligen Code aus der Mail – funktioniert auch in der Home-Bildschirm-App. */
+export async function verifyLoginCode(email: string, code: string) {
+  const sb = getSupabase();
+  if (!sb) throw new Error("Sync ist nicht eingerichtet.");
+  const token = code.replace(/\s/g, "");
+  if (!/^\d{6,10}$/.test(token)) throw new Error("Bitte den Code aus der Mail eingeben (nur Ziffern).");
+  const { error } = await sb.auth.verifyOtp({ email, token, type: "email" });
+  if (error) throw new Error("Code ungültig oder abgelaufen. Bitte neuen Code anfordern.");
+}
+
 export async function signOut() {
   await getSupabase()?.auth.signOut();
 }
