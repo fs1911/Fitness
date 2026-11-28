@@ -78,6 +78,15 @@ Erreichbar über **Mehr → Meal-Prep**.
 - **Makro-Kontrolle:** pro Tag kcal/Protein/KH/Fett gegenüber dem Tagesziel, Warnung ab mehr als 5 % Abweichung.
 - **Freestyle-Schnell-Log** (`freestyleLogs`, optional): leicht (≈ 80 % des Tagesziels), normal (100 %), schwer (≈ 130 %) oder freie kcal. Ohne Eintrag rechnet die App mit dem Tagesziel. Hinweis, dass Freestyle-Tage die Wirkung verringern können.
 
+## Fortschritt: Körper und Anpassung
+
+Erreichbar über **Fortschritt → Körper**; Übersicht auf der Startseite (Heute · Woche · Trend).
+
+- **Morgengewicht** (`weightLogs`, ein Wert pro Tag) mit 7-Tage-Schnitt und Trendlinie (lineare Regression der letzten 4 Wochen, kg pro Woche).
+- **Umfänge** (Taille, Brust, Oberarm) alle 2 Wochen und **Fotos** alle 4 Wochen mit Fälligkeitshinweis. Fotos liegen privat in IndexedDB (und im Backup), werden nie an KI-Dienste geschickt; nach dem Supabase-Login folgt der private Storage.
+- **Anpassungsregel** (`src/domain/bodyProgress.ts`): frühestens nach 2 Wochen Messungen (mind. 3 pro Woche) und 2 Wochen nach der letzten Anpassung. Wochenschnitt der letzten 7 Tage gegenüber den 7 Tagen davor: Abnahme < 0,7 kg → ca. −175 kcal (150–200), > 1,5 kg → ca. +175 kcal, jeweils konkret als Rohgewicht der ersten Kohlenhydrat-Lieblingszutat (z. B. „−50 g Reis (roh) pro Tag“). Übernehmen oder Ablehnen ist Pflicht; übernommene Werte landen als `kcalAdjustment` im Profil und wirken nur auf die geplanten Mahlzeiten (über die Kohlenhydrate). Verlauf in `adjustments`.
+- **Dashboard:** Heute (geplantes Training, Mahlzeiten, Gewicht), Woche (Trainings, Arbeitssätze, Kalorienziel), Trend (Gewicht, Kraft, Taille).
+
 ## Architektur
 
 | Schicht | Ort | Inhalt |

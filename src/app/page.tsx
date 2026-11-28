@@ -3,6 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, Minus, Pause, Play } from "lucide-react";
 import Link from "next/link";
 import { StartTrainingButton } from "@/components/StartTrainingButton";
+import { TodayDashboard } from "@/components/TodayDashboard";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, SectionTitle } from "@/components/ui/card";
 import { db, repos } from "@/data";
@@ -100,6 +101,8 @@ export default function HomePage() {
   return (
     <div>
       <h1 className="sr-only">Start</h1>
+
+      <TodayDashboard />
 
       {active && (
         <Card className="mb-4 border-accent/60">

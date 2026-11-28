@@ -1045,3 +1045,65 @@ describe("Meal-Prep-Wochenplan", () => {
     await expect(saveFreestyle(r, "2026-12-06", { level: "frei" })).rejects.toThrow(/kcal/);
   });
 });
+
+describe("Körper: Gewicht, Umfänge, Anpassung", () => {
+  const profileInput = {
+    sex: "m" as const,
+    birthYear: 1996,
+    heightCm: 180,
+    weightKg: 100,
+    goalWeightKg: 85,
+    activityFactor: 1.45,
+    deficitPct: 20,
+    proteinPerKgGoal: 2,
+    fatMinG: 70,
+    fatMaxG: 90,
+    meals: [
+      { id: "mittag" as const, name: "Mittag", time: "12:00", kcalSharePct: 55, proteinSharePct: 48 },
+      { id: "abend" as const, name: "Abend", time: "19:00", kcalSharePct: 45, proteinSharePct: 52 },
+    ],
+  };
+
+  it("validiert Gewicht und Umfänge", async () => {
+    const r = await freshRepos();
+    await r.body.logWeight("2026-11-01", 100.24);
+    expect((await r.body.weights())[0].kg).toBe(100.2);
+    await expect(r.body.logWeight("2026-11-02", 5)).rejects.toThrow();
+    await expect(r.body.logMeasurement("2026-11-02", {})).rejects.toThrow(/Mindestens/);
+    await expect(r.body.logMeasurement("2026-11-02", { waistCm: 500 })).rejects.toThrow();
+    await r.body.logMeasurement("2026-11-02", { waistCm: 120.5 });
+  });
+
+  it("bestätigte Anpassung senkt das Kalorienziel, Ablehnung nicht; danach 2 Wochen Pause", async () => {
+    const { computeTargets } = await import("@/domain/energy");
+    const r = await freshRepos();
+    await r.profile.save(profileInput);
+    for (let i = 0; i < 15; i++) {
+      const d = `2026-11-${String(i + 1).padStart(2, "0")}`;
+      await r.body.logWeight(d, 100 - i * 0.05);
+    }
+    const before = computeTargets((await r.profile.get())!).day.kcal;
+    const s = (await r.body.currentSuggestion("2026-11-15"))!;
+    expect(s.kind).toBe("reduce");
+    expect(s.ingredientName).toBe("Reis");
+    await r.body.decide(s, true, "2026-11-15");
+    const after = computeTargets((await r.profile.get())!).day.kcal;
+    expect(after).toBeLessThan(before);
+    expect(Math.abs(after - before - s.deltaKcal)).toBeLessThanOrEqual(10);
+    expect(await r.body.currentSuggestion("2026-11-20")).toBeNull();
+    expect((await r.body.adjustments())[0].status).toBe("accepted");
+  });
+
+  it("Körperdaten und Fotos im Backup", async () => {
+    const r = await freshRepos();
+    await r.body.logWeight("2026-11-01", 99);
+    await r.body.addPhoto("2026-11-01", new Uint8Array([1, 2, 3]).buffer, "image/jpeg");
+    const json = await r.backup.exportBackupJson();
+    const t = await freshRepos();
+    const parsed = t.backup.parseBackup(json);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) await t.backup.importBackup(parsed.backup);
+    expect((await t.body.weights())[0].kg).toBe(99);
+    expect([...new Uint8Array((await t.body.photos())[0].data)]).toEqual([1, 2, 3]);
+  });
+});

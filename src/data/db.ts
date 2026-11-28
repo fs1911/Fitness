@@ -15,6 +15,10 @@ import type {
 } from "@/domain/types";
 
 import type {
+  CalorieAdjustment,
+  Measurement,
+  ProgressPhoto,
+  WeightLog,
   Dish,
   Exclusion,
   FoodPref,
@@ -50,6 +54,10 @@ export class FitnessDB extends Dexie {
   prepProgress!: EntityTable<PrepProgress, "id">;
   shoppingChecks!: EntityTable<ShoppingCheck, "id">;
   freestyleLogs!: EntityTable<FreestyleLog, "id">;
+  weightLogs!: EntityTable<WeightLog, "id">;
+  measurements!: EntityTable<Measurement, "id">;
+  progressPhotos!: EntityTable<ProgressPhoto, "id">;
+  adjustments!: EntityTable<CalorieAdjustment, "id">;
 
   constructor(name = DB_NAME) {
     super(name);
@@ -79,6 +87,8 @@ export class FitnessDB extends Dexie {
     });
     // v4: Meal-Prep (Kochfortschritt, Einkaufsliste, Freestyle-Log)
     this.version(4).stores({ prepProgress: "id", shoppingChecks: "id", freestyleLogs: "id" });
+    // v5: Körperwerte und Anpassungen
+    this.version(5).stores({ weightLogs: "id", measurements: "id", progressPhotos: "id, date", adjustments: "id, date" });
   }
 
   get allTables() {
@@ -104,6 +114,10 @@ export class FitnessDB extends Dexie {
       this.prepProgress,
       this.shoppingChecks,
       this.freestyleLogs,
+      this.weightLogs,
+      this.measurements,
+      this.progressPhotos,
+      this.adjustments,
     ];
   }
 }
