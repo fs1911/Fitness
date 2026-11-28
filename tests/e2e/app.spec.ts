@@ -303,8 +303,7 @@ test("Körper: Gewicht, Umfänge, Foto und Dashboard", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Trend" })).toBeVisible();
 });
 
-test("Cardio: manuell erfassen, Garmin-CSV importieren mit Duplikat, Zone 2", async ({ page }) => {
-  // Profil für Zone 2 (Alter aus Geburtsjahr)
+test("Cardio: Garmin-Abruf braucht Login, Zone 2 aus Profil", async ({ page }) => {
   await page.goto("/ernaehrung/");
   await page.getByLabel("Geburtsjahr").fill("1992");
   await page.getByRole("button", { name: /Profil speichern/ }).click();
@@ -313,35 +312,9 @@ test("Cardio: manuell erfassen, Garmin-CSV importieren mit Duplikat, Zone 2", as
   await page.getByRole("link", { name: "Mehr" }).click();
   await page.getByRole("link", { name: /Cardio/ }).click();
   await expect(page.getByRole("heading", { name: "Cardio" })).toBeVisible();
-  await expect(page.getByText(/Foto vom Display/)).toBeVisible();
-  await expect(page.getByText(/Garmin-Verbindung ist nicht aktiviert/)).toBeVisible();
-
-  await page.getByLabel("Datum", { exact: true }).first().fill("2026-11-24");
-  await page.getByLabel("Startzeit").fill("07:00");
-  await page.getByLabel("Dauer (Min.)").fill("40");
-  await page.getByLabel("Ø Puls").fill("120");
-  await page.getByRole("button", { name: "Speichern", exact: true }).click();
-  await expect(page.getByText("Gespeichert.").first()).toBeVisible();
-
-  await page.getByLabel("Ø Puls").fill("400");
-  await page.getByLabel("Dauer (Min.)").fill("30");
-  await page.getByRole("button", { name: "Speichern", exact: true }).click();
-  await expect(page.getByText("Durchschnittspuls: höchstens 220")).toBeVisible();
-
-  const start = new Date(2026, 10, 24, 7, 1);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const stamp = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())} 07:01:00`;
-  const csv = `Activity Type,Date,Title,Distance,Calories,Time,Avg HR,Max HR\n"Treadmill Running","${stamp}","Lauf","5.00","400","00:41:00","121","140"\n"Walking","2026-11-25 12:00:00","Gehen","3.0","200","00:35:00","105","118"\n`;
-  await page.getByLabel("Aktivitätsdatei wählen").setInputFiles({ name: "Activities.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
-  await expect(page.getByText(/Duplikat – wird mit der vorhandenen Einheit zusammengeführt/)).toBeVisible();
-  await expect(page.getByText("Neu", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Übernehmen" }).click();
-  await expect(page.getByText("1 neu übernommen, 1 zusammengeführt.")).toBeVisible();
-
-  await page.getByRole("radio", { name: "Verlauf" }).click();
-  await expect(page.getByText(/Quelle: Manuell · Activities.csv#2/)).toBeVisible();
-  await expect(page.getByText("Zone 2", { exact: true }).first()).toBeVisible();
-
+  await expect(page.getByText(/Für den Garmin-Abruf bitte zuerst/)).toBeVisible();
+  await expect(page.getByText("Noch keine Cardio-Einheiten")).toBeVisible();
+  await expect(page.getByText(/Zone 2 = \d+–\d+ Schläge/)).toBeVisible();
   await page.getByRole("radio", { name: "Zone 2" }).click();
   await expect(page.getByText(/Aktuell: \d+–\d+ Schläge/)).toBeVisible();
 });

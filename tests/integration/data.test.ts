@@ -1122,6 +1122,20 @@ describe("Cardio: Speichern, Duplikate, Import, Backup", () => {
     expect(all[0]).toMatchObject({ kcal: 350, avgHr: 122, rawRef: "x.fit" });
   });
 
+  it("Distanz nachtragen (Laufband ohne Distanz von Garmin)", async () => {
+    const r = await freshRepos();
+    const { id } = await r.cardio.save({ ...base, source: "garmin", rawRef: "garmin:1" });
+    const s = (await r.cardio.list())[0];
+    const { id: _i, createdAt: _c, updatedAt: _u, ...input } = s;
+    void _i; void _c; void _u;
+    await r.cardio.update(id, { ...input, distanceKm: 4.2 });
+    expect((await r.cardio.list())[0]).toMatchObject({ distanceKm: 4.2, source: "garmin" });
+    // Erneuter Garmin-Abruf (ohne Distanz) überschreibt die nachgetragene Distanz nicht
+    await r.cardio.save({ ...base, source: "garmin", rawRef: "garmin:1" });
+    expect((await r.cardio.list())[0].distanceKm).toBe(4.2);
+    await expect(r.cardio.update(id, { ...input, distanceKm: 150 })).rejects.toThrow(/Distanz/);
+  });
+
   it("unplausible Werte werden abgelehnt", async () => {
     const r = await freshRepos();
     await expect(r.cardio.save({ ...base, durationMin: 400 })).rejects.toThrow(/Dauer/);

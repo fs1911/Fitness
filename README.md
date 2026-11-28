@@ -87,20 +87,14 @@ Erreichbar über **Fortschritt → Körper**; Übersicht auf der Startseite (Heu
 - **Anpassungsregel** (`src/domain/bodyProgress.ts`): frühestens nach 2 Wochen Messungen (mind. 3 pro Woche) und 2 Wochen nach der letzten Anpassung. Wochenschnitt der letzten 7 Tage gegenüber den 7 Tagen davor: Abnahme < 0,7 kg → ca. −175 kcal (150–200), > 1,5 kg → ca. +175 kcal, jeweils konkret als Rohgewicht der ersten Kohlenhydrat-Lieblingszutat (z. B. „−50 g Reis (roh) pro Tag“). Übernehmen oder Ablehnen ist Pflicht; übernommene Werte landen als `kcalAdjustment` im Profil und wirken nur auf die geplanten Mahlzeiten (über die Kohlenhydrate). Verlauf in `adjustments`.
 - **Dashboard:** Heute (geplantes Training, Mahlzeiten, Gewicht), Woche (Trainings, Arbeitssätze, Kalorienziel, Zone 2, Cardio-Minuten, Schritte), Trend (Gewicht, Kraft, Taille).
 
-## Cardio und Wearables
+## Cardio und Garmin
 
-Erreichbar über **Mehr → Cardio**.
+Erreichbar über **Mehr → Cardio**. Die Daten kommen aus der **Garmin Connect Personal API**; in der App wird nur die **Distanz** nachgetragen (z. B. Laufband, wenn die Uhr keine Distanz misst).
 
-- **Datenmodell** (Dexie v6): `cardioSessions` (Start, Quelle Foto/Datei/Garmin/manuell, Gerät/Art, Dauer, Distanz, kcal, Ø/max. Puls, Steigung, Widerstand, Tempo, Notiz, Rohdaten-Referenz) und `dailyMetrics` (pro Tag Schritte, Ruhepuls, Schlaf). Beide im Backup (ältere Backups bleiben gültig).
-- **Plausibilität** für alle Quellen (`src/domain/cardio.ts`): Dauer 1–300 Min., Distanz 0–100 km, Puls 40–220, kcal 0–5000, Ruhepuls 30–120, Schritte 0–100'000.
-- **Wearable-Schnittstelle** (`src/data/wearables`): `WearableProvider` mit `ManualProvider`, `FileImportProvider` und `GarminPersonalApiProvider`.
-  - **Datei-Import** aus Garmin Connect: FIT (via `fit-file-parser`), GPX und TCX (DOMParser), CSV der Aktivitätenliste (englische und deutsche Spaltennamen, Komma oder Semikolon). Läuft komplett im Browser. Vor dem Speichern gibt es eine Vorschau.
-  - **Duplikaterkennung:** gleicher Start ±2 Min. und ähnliche Dauer (±max(2 Min., 10 %)). Duplikate werden zusammengeführt: vorhandene Werte bleiben, fehlende werden ergänzt, Rohdaten-Referenzen kombiniert.
-  - **Garmin Personal API:** nur hinter dem Feature-Flag `NEXT_PUBLIC_FEATURE_GARMIN_API=1` und mit Backend. Ohne beides gibt es eine klare Meldung und den Verweis auf den Datei-Import. Kein Business-Programm, keine Umgehung von Zugriffsschutz, keine Speicherung von Garmin-Zugangsdaten; ein Token läge nur verschlüsselt serverseitig und wäre widerrufbar.
-- **Foto-Erkennung:** Client (`src/data/cardioVision.ts`) und Edge Function (`supabase/functions/cardio-vision`, Claude Vision mit erzwungenem JSON-Schema, Einheiten im Feldnamen, `null` statt Raten). Server und Client prüfen die Plausibilität; ungültige Werte werden zu leeren Feldern mit Hinweis „bitte prüfen“. Ans Modell geht nur das Foto, keine Profil- oder Gesundheitswerte; es wird nicht gespeichert. **Noch nicht aktiv:** braucht Supabase (Login, Secret `ANTHROPIC_API_KEY`, Deploy). Bis dahin manuelle Eingabe.
-- **Zone 2:** 60–70 % von (220 − Alter), Alter aus dem Profil, Grenzen anpassbar (40–95 %). Eine Einheit zählt als Zone 2 ab 30 Min. mit Ø-Puls innerhalb der Grenzen.
-- **Wochenübersicht:** Zone-2-Einheiten (Ziel 3 à 30–45 Min.), Gesamtminuten, Schritte (Ziel 8'000–10'000), Ruhepuls-Schnitt gegenüber der Vorwoche. Cardio-kcal sind nur informativ und verändern das Essensziel nicht.
-- **Apple Health / HealthKit ist nicht umgesetzt.** Eine Web-App hat keinen Zugriff auf HealthKit. Eine spätere Erweiterung wäre über einen Capacitor-Wrapper (native iOS-Hülle um diese App) mit einem HealthKit-Plugin möglich, das als weiterer `WearableProvider` dieselben `CardioInput`-Datensätze liefert. Duplikatprüfung und Validierung greifen dann automatisch.
+- **Edge Function** `supabase/functions/garmin-personal`: tauscht den persönlichen API-Schlüssel (Secret `GARMIN_PERSONAL_API_KEY`) gegen ein Zugriffstoken und holt Aktivitäten (`/activitylist-service/activities/search/activities`), Schritte (`/usersummary-service/stats/steps/daily/{von}/{bis}`) und Ruhepuls (`/wellness-service/wellness/dailyHeartRate`). Antwortet nur dem Besitzer-Konto (Secret `OWNER_USER_ID`), höchstens 31 Tage pro Abruf, loggt keine Inhalte. Keine Garmin-Zugangsdaten; der Schlüssel ist in Garmin Connect widerrufbar und läuft ab (30 Tage bis 1 Jahr) – dann neu erzeugen und das Secret ersetzen.
+- **Zuordnung** `src/domain/garmin.ts`: Typen (Laufband, Crosstrainer, Ergometer, Rudergerät, Gehen, Laufen, Velo), Krafttraining/Yoga werden übersprungen, unplausible Werte verworfen. Vor dem Speichern gibt es eine Vorschau; Duplikate (Start ±2 Min., ähnliche Dauer) werden zusammengeführt, eine nachgetragene Distanz bleibt erhalten.
+- **Zone 2:** 60–70 % von (220 − Alter), Grenzen anpassbar. Wochenübersicht mit Zone-2-Einheiten (Ziel 3 à 30–45 Min.), Minuten, Schritten, Ruhepuls-Trend; Cardio-kcal nur informativ.
+- **Apple Health / HealthKit ist nicht umgesetzt.** Später möglich über einen Capacitor-Wrapper als weitere Datenquelle mit denselben `CardioInput`-Datensätzen.
 
 ## Konto und Sync (Supabase)
 
