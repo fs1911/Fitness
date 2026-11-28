@@ -39,6 +39,7 @@ export function TodayDashboard() {
     const [ses, sets] = await Promise.all([db.sessionExercises.toArray(), db.sets.toArray()]);
     const setsThis = weeklyVolumeByMuscle(sessions, ses, sets, weekStart, weekEnd).reduce((s, r) => s + r.workingSets, 0);
     const setsLast = weeklyVolumeByMuscle(sessions, ses, sets, lastWeekStart, weekStart).reduce((s, r) => s + r.workingSets, 0);
+    const cardio = await repos.cardio.week(weekStart);
     const trainedToday = completed.some((s) => toDateInputValue(new Date(s.startedAt)) === today);
     return {
       today,
@@ -46,6 +47,7 @@ export function TodayDashboard() {
       perWeek: plannedTrainingsPerWeek(settings.weekPlan),
       done,
       trainedToday,
+      cardio,
       setsThis,
       setsLast,
       targets: profile ? computeTargets(profile) : null,
@@ -105,7 +107,14 @@ export function TodayDashboard() {
         </p>
         <p className="tabular text-sm">Arbeitssätze: {data.setsThis}</p>
         {data.targets && <p className="tabular text-sm">Ziel: {formatNumber(data.targets.day.kcal)} kcal/Tag</p>}
-        <p className="text-xs text-muted">Cardio-Auswertung folgt mit dem Cardio-Modul.</p>
+        <Link href="/cardio/" className="tabular block text-sm">
+          {data.cardio
+            ? `Zone 2: ${data.cardio.zone2Sessions} / ${data.cardio.zone2Target} · ${data.cardio.totalMinutes} Min. Cardio`
+            : "Cardio erfassen"}
+        </Link>
+        {data.cardio?.avgSteps != null && (
+          <p className="tabular text-xs text-muted">Ø {formatNumber(data.cardio.avgSteps)} Schritte/Tag</p>
+        )}
       </Card>
       <Card className="p-3">
         <h2 className="text-sm font-semibold text-muted">Trend</h2>

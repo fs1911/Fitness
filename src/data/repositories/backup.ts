@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CARDIO_SOURCES, cardioInputSchema } from "@/domain/cardio";
 import { formatDate, formatTime } from "@/domain/format";
 import { DEVICE_BRANDS, MUSCLE_GROUPS, SESSION_STATUS_LABELS } from "@/domain/types";
 import { DEPARTMENTS, FOOD_CATEGORIES } from "@/domain/food";
@@ -202,6 +203,8 @@ const settings = z.object({
     .array(z.object({ cookWeekday: z.number().int().min(0).max(6), coversWeekdays: z.array(z.number().int().min(0).max(6)) }))
     .optional(),
   dinnerMode: z.enum(["vorlage", "generator"]).optional(),
+  zone2LowPct: z.number().min(40).max(90).optional(),
+  zone2HighPct: z.number().min(45).max(95).optional(),
   updatedAt: iso,
 });
 
@@ -353,6 +356,25 @@ export const backupSchema = z
         )
         .optional()
         .default([]),
+      cardioSessions: z
+        .array(
+          cardioInputSchema.extend({ id: z.string().min(1), createdAt: iso, updatedAt: iso }),
+        )
+        .optional()
+        .default([]),
+      dailyMetrics: z
+        .array(
+          z.object({
+            id: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+            steps: z.number().int().min(0).max(100000).optional(),
+            restingHr: z.number().min(30).max(120).optional(),
+            sleepMin: z.number().min(0).max(1440).optional(),
+            source: z.enum(CARDIO_SOURCES),
+            updatedAt: iso,
+          }),
+        )
+        .optional()
+        .default([]),
       freestyleLogs: z
         .array(
           z.object({
@@ -421,7 +443,7 @@ function csvCell(v: string | number | boolean | null | undefined): string {
 export function createBackupRepository(db: FitnessDB) {
   const repo = {
     async exportBackup(): Promise<Backup> {
-      const [devices, exercises, exerciseSettings, templates, templateSlots, sessions, sessionExercises, sets, settings, images, profile, ingredients, foodPrefs, exclusions, dishes, mealPlans, mealTemplates, prepProgress, shoppingChecks, freestyleLogs, weightLogs, measurements, progressPhotos, adjustments] =
+      const [devices, exercises, exerciseSettings, templates, templateSlots, sessions, sessionExercises, sets, settings, images, profile, ingredients, foodPrefs, exclusions, dishes, mealPlans, mealTemplates, prepProgress, shoppingChecks, freestyleLogs, weightLogs, measurements, progressPhotos, adjustments, cardioSessions, dailyMetrics] =
         await Promise.all([
           db.devices.toArray(),
           db.exercises.toArray(),
@@ -447,6 +469,8 @@ export function createBackupRepository(db: FitnessDB) {
           db.measurements.toArray(),
           db.progressPhotos.toArray(),
           db.adjustments.toArray(),
+          db.cardioSessions.toArray(),
+          db.dailyMetrics.toArray(),
         ]);
       return {
         app: BACKUP_APP_ID,
@@ -475,6 +499,8 @@ export function createBackupRepository(db: FitnessDB) {
           weightLogs,
           measurements,
           adjustments,
+          cardioSessions,
+          dailyMetrics,
           progressPhotos: progressPhotos.map((p) => ({
             id: p.id,
             date: p.date,
@@ -551,6 +577,8 @@ export function createBackupRepository(db: FitnessDB) {
         await db.weightLogs.bulkAdd(d.weightLogs ?? []);
         await db.measurements.bulkAdd(d.measurements ?? []);
         await db.adjustments.bulkAdd(d.adjustments ?? []);
+        await db.cardioSessions.bulkAdd(d.cardioSessions ?? []);
+        await db.dailyMetrics.bulkAdd(d.dailyMetrics ?? []);
         await db.progressPhotos.bulkAdd(
           (d.progressPhotos ?? []).map((p) => ({
             id: p.id,

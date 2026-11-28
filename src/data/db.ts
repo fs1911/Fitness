@@ -13,6 +13,7 @@ import type {
   WorkoutSession,
   WorkoutTemplate,
 } from "@/domain/types";
+import type { CardioSession, DailyMetric } from "@/domain/cardio";
 
 import type {
   CalorieAdjustment,
@@ -58,6 +59,8 @@ export class FitnessDB extends Dexie {
   measurements!: EntityTable<Measurement, "id">;
   progressPhotos!: EntityTable<ProgressPhoto, "id">;
   adjustments!: EntityTable<CalorieAdjustment, "id">;
+  cardioSessions!: EntityTable<CardioSession, "id">;
+  dailyMetrics!: EntityTable<DailyMetric, "id">;
 
   constructor(name = DB_NAME) {
     super(name);
@@ -89,6 +92,7 @@ export class FitnessDB extends Dexie {
     this.version(4).stores({ prepProgress: "id", shoppingChecks: "id", freestyleLogs: "id" });
     // v5: Körperwerte und Anpassungen
     this.version(5).stores({ weightLogs: "id", measurements: "id", progressPhotos: "id, date", adjustments: "id, date" });
+    this.version(6).stores({ cardioSessions: "id, startedAt", dailyMetrics: "id" });
   }
 
   get allTables() {
@@ -118,6 +122,8 @@ export class FitnessDB extends Dexie {
       this.measurements,
       this.progressPhotos,
       this.adjustments,
+      this.cardioSessions,
+      this.dailyMetrics,
     ];
   }
 }

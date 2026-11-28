@@ -29,6 +29,12 @@ export function createSettingsRepository(db: FitnessDB) {
           }
         }
       }
+      const lo = patch.zone2LowPct;
+      const hi = patch.zone2HighPct;
+      if ((lo !== undefined && !(lo >= 40 && lo <= 90)) || (hi !== undefined && !(hi >= 45 && hi <= 95))) {
+        throw new Error("Zone-2-Grenzen: 40–95 % der Maximalfrequenz.");
+      }
+      if (lo !== undefined && hi !== undefined && lo >= hi) throw new Error("Untere Zone-2-Grenze muss unter der oberen liegen.");
       if (patch.programStartDate && !/^\d{4}-\d{2}-\d{2}$/.test(patch.programStartDate)) {
         throw new Error("Ungültiges Datum.");
       }

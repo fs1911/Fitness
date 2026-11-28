@@ -12,7 +12,7 @@ const NAV = [
   { href: "/plan/", label: "Training", icon: ClipboardList, match: ["/plan"] },
   { href: "/ernaehrung/", label: "Ernährung", icon: Salad, match: ["/ernaehrung"] },
   { href: "/fortschritt/", label: "Fortschritt", icon: BarChart3, match: ["/fortschritt"] },
-  { href: "/mehr/", label: "Mehr", icon: Menu, match: ["/mehr", "/geraete", "/verlauf", "/einstellungen", "/mealprep"] },
+  { href: "/mehr/", label: "Mehr", icon: Menu, match: ["/mehr", "/geraete", "/verlauf", "/einstellungen", "/mealprep", "/cardio"] },
 ];
 
 function isActive(pathname: string, match: string[]) {
