@@ -317,6 +317,9 @@ export interface UserSettings {
   prepSessions?: { cookWeekday: number; coversWeekdays: number[] }[];
   /** Abendessen in der Wochenplanung: Standardvorlage oder Generator. */
   dinnerMode?: "vorlage" | "generator";
+  /** Zone 2 in % der geschätzten Maximalfrequenz (Standard 60–70). */
+  zone2LowPct?: number;
+  zone2HighPct?: number;
   updatedAt: ISODateString;
 }
 

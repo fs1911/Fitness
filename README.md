@@ -85,7 +85,22 @@ Erreichbar über **Fortschritt → Körper**; Übersicht auf der Startseite (Heu
 - **Morgengewicht** (`weightLogs`, ein Wert pro Tag) mit 7-Tage-Schnitt und Trendlinie (lineare Regression der letzten 4 Wochen, kg pro Woche).
 - **Umfänge** (Taille, Brust, Oberarm) alle 2 Wochen und **Fotos** alle 4 Wochen mit Fälligkeitshinweis. Fotos liegen privat in IndexedDB (und im Backup), werden nie an KI-Dienste geschickt; nach dem Supabase-Login folgt der private Storage.
 - **Anpassungsregel** (`src/domain/bodyProgress.ts`): frühestens nach 2 Wochen Messungen (mind. 3 pro Woche) und 2 Wochen nach der letzten Anpassung. Wochenschnitt der letzten 7 Tage gegenüber den 7 Tagen davor: Abnahme < 0,7 kg → ca. −175 kcal (150–200), > 1,5 kg → ca. +175 kcal, jeweils konkret als Rohgewicht der ersten Kohlenhydrat-Lieblingszutat (z. B. „−50 g Reis (roh) pro Tag“). Übernehmen oder Ablehnen ist Pflicht; übernommene Werte landen als `kcalAdjustment` im Profil und wirken nur auf die geplanten Mahlzeiten (über die Kohlenhydrate). Verlauf in `adjustments`.
-- **Dashboard:** Heute (geplantes Training, Mahlzeiten, Gewicht), Woche (Trainings, Arbeitssätze, Kalorienziel), Trend (Gewicht, Kraft, Taille).
+- **Dashboard:** Heute (geplantes Training, Mahlzeiten, Gewicht), Woche (Trainings, Arbeitssätze, Kalorienziel, Zone 2, Cardio-Minuten, Schritte), Trend (Gewicht, Kraft, Taille).
+
+## Cardio und Wearables
+
+Erreichbar über **Mehr → Cardio**.
+
+- **Datenmodell** (Dexie v6): `cardioSessions` (Start, Quelle Foto/Datei/Garmin/manuell, Gerät/Art, Dauer, Distanz, kcal, Ø/max. Puls, Steigung, Widerstand, Tempo, Notiz, Rohdaten-Referenz) und `dailyMetrics` (pro Tag Schritte, Ruhepuls, Schlaf). Beide im Backup (ältere Backups bleiben gültig).
+- **Plausibilität** für alle Quellen (`src/domain/cardio.ts`): Dauer 1–300 Min., Distanz 0–100 km, Puls 40–220, kcal 0–5000, Ruhepuls 30–120, Schritte 0–100'000.
+- **Wearable-Schnittstelle** (`src/data/wearables`): `WearableProvider` mit `ManualProvider`, `FileImportProvider` und `GarminPersonalApiProvider`.
+  - **Datei-Import** aus Garmin Connect: FIT (via `fit-file-parser`), GPX und TCX (DOMParser), CSV der Aktivitätenliste (englische und deutsche Spaltennamen, Komma oder Semikolon). Läuft komplett im Browser. Vor dem Speichern gibt es eine Vorschau.
+  - **Duplikaterkennung:** gleicher Start ±2 Min. und ähnliche Dauer (±max(2 Min., 10 %)). Duplikate werden zusammengeführt: vorhandene Werte bleiben, fehlende werden ergänzt, Rohdaten-Referenzen kombiniert.
+  - **Garmin Personal API:** nur hinter dem Feature-Flag `NEXT_PUBLIC_FEATURE_GARMIN_API=1` und mit Backend. Ohne beides gibt es eine klare Meldung und den Verweis auf den Datei-Import. Kein Business-Programm, keine Umgehung von Zugriffsschutz, keine Speicherung von Garmin-Zugangsdaten; ein Token läge nur verschlüsselt serverseitig und wäre widerrufbar.
+- **Foto-Erkennung:** Client (`src/data/cardioVision.ts`) und Edge Function (`supabase/functions/cardio-vision`, Claude Vision mit erzwungenem JSON-Schema, Einheiten im Feldnamen, `null` statt Raten). Server und Client prüfen die Plausibilität; ungültige Werte werden zu leeren Feldern mit Hinweis „bitte prüfen“. Ans Modell geht nur das Foto, keine Profil- oder Gesundheitswerte; es wird nicht gespeichert. **Noch nicht aktiv:** braucht Supabase (Login, Secret `ANTHROPIC_API_KEY`, Deploy). Bis dahin manuelle Eingabe.
+- **Zone 2:** 60–70 % von (220 − Alter), Alter aus dem Profil, Grenzen anpassbar (40–95 %). Eine Einheit zählt als Zone 2 ab 30 Min. mit Ø-Puls innerhalb der Grenzen.
+- **Wochenübersicht:** Zone-2-Einheiten (Ziel 3 à 30–45 Min.), Gesamtminuten, Schritte (Ziel 8'000–10'000), Ruhepuls-Schnitt gegenüber der Vorwoche. Cardio-kcal sind nur informativ und verändern das Essensziel nicht.
+- **Apple Health / HealthKit ist nicht umgesetzt.** Eine Web-App hat keinen Zugriff auf HealthKit. Eine spätere Erweiterung wäre über einen Capacitor-Wrapper (native iOS-Hülle um diese App) mit einem HealthKit-Plugin möglich, das als weiterer `WearableProvider` dieselben `CardioInput`-Datensätze liefert. Duplikatprüfung und Validierung greifen dann automatisch.
 
 ## Architektur
 
@@ -113,7 +128,8 @@ Die UI greift ausschliesslich über `repos` (`src/data/index.ts`) auf Daten zu. 
 - `sessions` – Trainingseinheit (läuft / pausiert / abgeschlossen / abgebrochen).
 - `sessionExercises` – tatsächlich durchgeführte Übung mit dem **tatsächlich verwendeten Gerät** und einem **Snapshot** (Namen, Ziele, Einstellungen). Spätere Änderungen an Vorlagen, Übungen oder Geräten verändern die Historie nicht.
 - `sets` – Satz mit Gewicht, Wiederholungen, Status, Aufwärm-Kennzeichen, Notiz und der **pro Satz gespeicherten Berechnungsgrundlage** (`weightBasis`: Gewichtsblock, Scheibengewicht gesamt oder Scheibenrechner mit Beladung links/rechts, inkl. ob ein Startgewicht eingerechnet wurde).
-- `settings` – Benutzereinstellungen (Scheibengrössen, Pausentimer, Aufwärmsätze im Volumen).
+- `settings` – Benutzereinstellungen (Scheibengrössen, Pausentimer, Aufwärmsätze im Volumen, Wochenplan, Meal-Prep-Rhythmus, Zone-2-Grenzen).
+- `cardioSessions` / `dailyMetrics` – siehe „Cardio und Wearables“.
 
 **Rechenregeln:**
 

@@ -1107,3 +1107,58 @@ describe("Körper: Gewicht, Umfänge, Anpassung", () => {
     expect([...new Uint8Array((await t.body.photos())[0].data)]).toEqual([1, 2, 3]);
   });
 });
+
+describe("Cardio: Speichern, Duplikate, Import, Backup", () => {
+  const base = { startedAt: "2026-11-24T06:00:00.000Z", source: "manuell" as const, type: "laufband" as const, durationMin: 40 };
+
+  it("Duplikat wird zusammengeführt statt doppelt gespeichert", async () => {
+    const r = await freshRepos();
+    const a = await r.cardio.save({ ...base, kcal: 350 });
+    expect(a.merged).toBe(false);
+    const b = await r.cardio.save({ ...base, source: "datei", startedAt: "2026-11-24T06:01:00.000Z", durationMin: 41, avgHr: 122, rawRef: "x.fit" });
+    expect(b).toEqual({ id: a.id, merged: true });
+    const all = await r.cardio.list();
+    expect(all).toHaveLength(1);
+    expect(all[0]).toMatchObject({ kcal: 350, avgHr: 122, rawRef: "x.fit" });
+  });
+
+  it("unplausible Werte werden abgelehnt", async () => {
+    const r = await freshRepos();
+    await expect(r.cardio.save({ ...base, durationMin: 400 })).rejects.toThrow(/Dauer/);
+    await expect(r.cardio.save({ ...base, avgHr: 250 })).rejects.toThrow(/Durchschnittspuls/);
+  });
+
+  it("Import-Vorschau markiert Duplikate und Fehler, speichert erst bei Übernahme", async () => {
+    const r = await freshRepos();
+    await r.cardio.save(base);
+    const rows = await r.cardio.previewImport([
+      { ...base, source: "datei" },
+      { ...base, source: "datei", startedAt: "2026-11-25T06:00:00.000Z" },
+      { ...base, source: "datei", durationMin: 0 },
+    ]);
+    expect(rows[0].duplicateOf).toBeTruthy();
+    expect(rows[1].duplicateOf).toBeUndefined();
+    expect(rows[2].error).toBeTruthy();
+    expect(await r.db.cardioSessions.count()).toBe(1);
+    expect(await r.cardio.importRows(rows)).toEqual({ added: 1, merged: 1 });
+    expect(await r.db.cardioSessions.count()).toBe(2);
+  });
+
+  it("Tageswerte, Zone 2 aus Profil, Backup-Rundreise", async () => {
+    const r = await freshRepos();
+    await r.cardio.logMetric("2026-11-24", { steps: 9000, restingHr: 61 });
+    await expect(r.cardio.logMetric("2026-11-24", { restingHr: 10 })).rejects.toThrow(/Ruhepuls/);
+    expect(await r.cardio.zone2()).toBeNull();
+    await r.settings.update({ zone2LowPct: 65, zone2HighPct: 75 });
+    await expect(r.settings.update({ zone2LowPct: 80, zone2HighPct: 70 })).rejects.toThrow(/Zone-2/);
+    await r.cardio.save(base);
+    const json = await r.backup.exportBackupJson();
+    const parsed = r.backup.parseBackup(json);
+    expect(parsed.ok).toBe(true);
+    const r2 = await freshRepos();
+    if (parsed.ok) await r2.backup.importBackup(parsed.backup);
+    expect(await r2.cardio.list()).toHaveLength(1);
+    expect((await r2.cardio.metrics())[0]).toMatchObject({ steps: 9000, restingHr: 61 });
+    expect((await r2.settings.get()).zone2LowPct).toBe(65);
+  });
+});
