@@ -7,6 +7,7 @@ import * as React from "react";
 import { DeviceImage } from "@/components/DeviceImage";
 import { VolumeChart, WeightChart } from "@/components/progress/ProgressCharts";
 import { WeeklyOverview } from "@/components/progress/WeeklyOverview";
+import { BodyProgress } from "@/components/progress/BodyProgress";
 import { Card, EmptyState, SectionTitle } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
@@ -25,10 +26,27 @@ import { useDeviceMap, useExerciseMap, useSettings } from "@/hooks/useData";
 import { useQueryParam } from "@/hooks/useQueryParam";
 
 export default function ProgressPage() {
+  const [tab, setTab] = React.useState<"kraft" | "koerper">("kraft");
   return (
-    <React.Suspense fallback={<p className="py-10 text-center text-muted">Lädt …</p>}>
-      <Progress />
-    </React.Suspense>
+    <div>
+      <Segmented
+        label="Bereich"
+        value={tab}
+        onChange={setTab}
+        className="mb-4"
+        options={[
+          { value: "kraft", label: "Kraft" },
+          { value: "koerper", label: "Körper" },
+        ]}
+      />
+      {tab === "koerper" ? (
+        <BodyProgress />
+      ) : (
+        <React.Suspense fallback={<p className="py-10 text-center text-muted">Lädt …</p>}>
+          <Progress />
+        </React.Suspense>
+      )}
+    </div>
   );
 }
 
@@ -80,7 +98,6 @@ function Progress() {
   if (withHistory.size === 0) {
     return (
       <div>
-        <h1 className="mb-3 text-2xl font-semibold">Fortschritt</h1>
         <WeeklyOverview />
         <EmptyState title="Noch keine Daten">
           Sobald du ein Training mit abgeschlossenen Sätzen beendest, erscheint hier deine Entwicklung pro Übung und

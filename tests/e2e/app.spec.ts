@@ -282,3 +282,23 @@ test("Meal-Prep: Woche planen, kochen, Einkaufsliste, Freestyle", async ({ page 
   await page.getByRole("button", { name: "Als Text" }).click();
   expect((await download).suggestedFilename()).toMatch(/^einkaufsliste-\d{4}-\d{2}-\d{2}\.txt$/);
 });
+
+test("Körper: Gewicht, Umfänge, Foto und Dashboard", async ({ page }) => {
+  await page.goto("/fortschritt/");
+  await page.getByRole("radio", { name: "Körper" }).click();
+  await page.getByLabel("Morgengewicht (kg)").fill("158,4");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByText("158.4 kg").first()).toBeVisible();
+  await expect(page.getByText(/Kein Vorschlag/)).toBeVisible();
+
+  await page.getByLabel("Taille (cm)").fill("140");
+  await page.getByRole("button", { name: /Umfänge für heute speichern/ }).click();
+  await expect(page.getByRole("cell", { name: "140" })).toBeVisible();
+
+  await page.getByTestId("progress-photo-input").setInputFiles({ name: "p.png", mimeType: "image/png", buffer: PNG });
+  await expect(page.getByRole("img", { name: /Fortschrittsfoto/ })).toBeVisible();
+
+  await page.goto("/");
+  await expect(page.getByText(/158.4 kg ✓/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Trend" })).toBeVisible();
+});

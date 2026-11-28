@@ -23,6 +23,7 @@ export const profileSchema = z
     proteinPerKgGoal: z.number().min(1).max(3),
     fatMinG: z.number().min(20).max(250),
     fatMaxG: z.number().min(20).max(250),
+    kcalAdjustment: z.number().min(-1500).max(1500).optional(),
     meals: z.array(mealSchema).length(2),
     updatedAt: z.string().min(1),
   })

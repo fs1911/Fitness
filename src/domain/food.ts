@@ -237,3 +237,40 @@ export interface FreestyleLog {
   note?: string;
   updatedAt: string;
 }
+
+// ---------- Körper & Anpassung ----------
+
+export interface WeightLog {
+  /** Datum yyyy-mm-dd (ein Eintrag pro Morgen) */
+  id: string;
+  kg: number;
+  updatedAt: string;
+}
+
+export interface Measurement {
+  /** Datum yyyy-mm-dd */
+  id: string;
+  waistCm?: number;
+  chestCm?: number;
+  armCm?: number;
+  updatedAt: string;
+}
+
+export interface ProgressPhoto {
+  id: string;
+  date: string;
+  mimeType: string;
+  data: ArrayBuffer;
+  createdAt: string;
+}
+
+export interface CalorieAdjustment {
+  id: string;
+  date: string;
+  deltaKcal: number;
+  /** Konkrete Umsetzung, z. B. „−50 g Reis (roh) pro Tag“. */
+  description: string;
+  weeklyChangeKg: number;
+  status: "accepted" | "rejected";
+  createdAt: string;
+}

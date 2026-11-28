@@ -311,6 +311,48 @@ export const backupSchema = z
       mealTemplates: z.array(mealTemplateSchema).optional().default([]),
       prepProgress: z.array(z.object({ id: z.string().min(1), doneSteps: z.array(z.number().int().min(0)), updatedAt: iso })).optional().default([]),
       shoppingChecks: z.array(z.object({ id: z.string().min(1), checked: z.array(z.string()), updatedAt: iso })).optional().default([]),
+      weightLogs: z
+        .array(z.object({ id: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), kg: z.number().min(30).max(400), updatedAt: iso }))
+        .optional()
+        .default([]),
+      measurements: z
+        .array(
+          z.object({
+            id: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+            waistCm: z.number().min(20).max(250).optional(),
+            chestCm: z.number().min(20).max(250).optional(),
+            armCm: z.number().min(20).max(250).optional(),
+            updatedAt: iso,
+          }),
+        )
+        .optional()
+        .default([]),
+      progressPhotos: z
+        .array(
+          z.object({
+            id: z.string().min(1),
+            date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+            mimeType: z.string().regex(/^image\//),
+            dataBase64: z.string(),
+            createdAt: iso,
+          }),
+        )
+        .optional()
+        .default([]),
+      adjustments: z
+        .array(
+          z.object({
+            id: z.string().min(1),
+            date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+            deltaKcal: z.number().min(-1500).max(1500),
+            description: z.string(),
+            weeklyChangeKg: z.number(),
+            status: z.enum(["accepted", "rejected"]),
+            createdAt: iso,
+          }),
+        )
+        .optional()
+        .default([]),
       freestyleLogs: z
         .array(
           z.object({
@@ -379,7 +421,7 @@ function csvCell(v: string | number | boolean | null | undefined): string {
 export function createBackupRepository(db: FitnessDB) {
   const repo = {
     async exportBackup(): Promise<Backup> {
-      const [devices, exercises, exerciseSettings, templates, templateSlots, sessions, sessionExercises, sets, settings, images, profile, ingredients, foodPrefs, exclusions, dishes, mealPlans, mealTemplates, prepProgress, shoppingChecks, freestyleLogs] =
+      const [devices, exercises, exerciseSettings, templates, templateSlots, sessions, sessionExercises, sets, settings, images, profile, ingredients, foodPrefs, exclusions, dishes, mealPlans, mealTemplates, prepProgress, shoppingChecks, freestyleLogs, weightLogs, measurements, progressPhotos, adjustments] =
         await Promise.all([
           db.devices.toArray(),
           db.exercises.toArray(),
@@ -401,6 +443,10 @@ export function createBackupRepository(db: FitnessDB) {
           db.prepProgress.toArray(),
           db.shoppingChecks.toArray(),
           db.freestyleLogs.toArray(),
+          db.weightLogs.toArray(),
+          db.measurements.toArray(),
+          db.progressPhotos.toArray(),
+          db.adjustments.toArray(),
         ]);
       return {
         app: BACKUP_APP_ID,
@@ -426,6 +472,16 @@ export function createBackupRepository(db: FitnessDB) {
           prepProgress,
           shoppingChecks,
           freestyleLogs,
+          weightLogs,
+          measurements,
+          adjustments,
+          progressPhotos: progressPhotos.map((p) => ({
+            id: p.id,
+            date: p.date,
+            mimeType: p.mimeType,
+            dataBase64: arrayBufferToBase64(p.data),
+            createdAt: p.createdAt,
+          })),
           images: images.map((i) => ({
             id: i.id,
             mimeType: i.mimeType,
@@ -492,6 +548,18 @@ export function createBackupRepository(db: FitnessDB) {
         await db.prepProgress.bulkAdd(d.prepProgress ?? []);
         await db.shoppingChecks.bulkAdd(d.shoppingChecks ?? []);
         await db.freestyleLogs.bulkAdd(d.freestyleLogs ?? []);
+        await db.weightLogs.bulkAdd(d.weightLogs ?? []);
+        await db.measurements.bulkAdd(d.measurements ?? []);
+        await db.adjustments.bulkAdd(d.adjustments ?? []);
+        await db.progressPhotos.bulkAdd(
+          (d.progressPhotos ?? []).map((p) => ({
+            id: p.id,
+            date: p.date,
+            mimeType: p.mimeType,
+            data: base64ToArrayBuffer(p.dataBase64),
+            createdAt: p.createdAt,
+          })),
+        );
         await db.deviceImages.bulkAdd(
           d.images.map((i) => ({
             id: i.id,

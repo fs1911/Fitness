@@ -349,6 +349,8 @@ export interface UserProfile {
   proteinPerKgGoal: number;
   fatMinG: number;
   fatMaxG: number;
+  /** Bestätigte Anpassung der Tageskalorien (kcal, negativ = weniger), wirkt auf die Kohlenhydrate. */
+  kcalAdjustment?: number;
   meals: MealSlotSetting[];
   updatedAt: ISODateString;
 }
