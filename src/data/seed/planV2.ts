@@ -73,7 +73,7 @@ export const GENERAL_RULES = [
   "Tempo: 2 Sek. hoch, 1 Sek. halten, 3 Sek. runter.",
   "Voller Bewegungsumfang, ausatmen in der Kraftphase.",
   "Sitz so einstellen, dass das Gelenk auf Höhe der Drehachse der Maschine liegt.",
-  "Sätze enden meist 1–3 Wiederholungen vor dem Versagen (RIR 1–3), nur der letzte Satz bis ans Versagen.",
+  "Sätze enden meist 1–3 Wiederholungen vor dem Versagen, nur der letzte Satz bis ans Versagen.",
 ];
 
 /** Ausführungshinweise je Übung. */
