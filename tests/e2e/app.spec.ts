@@ -168,19 +168,20 @@ test("Latzug: zwischen Pulldown-Maschine und klassischem Kabelzug wählen", asyn
   await expect(cable.getByRole("radio", { name: "klassisch (Kabelzug)" })).toHaveAttribute("aria-checked", "true");
 });
 
-test("RIR erfassen und Ausführungshinweise sehen", async ({ page }) => {
+test("Satz erfassen und Ausführungshinweise sehen", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /Training A/ }).click();
   const card = page.locator("article", { has: page.getByRole("heading", { name: "Brustpressen" }) });
   await card.getByText("Ausführung").click();
   await expect(card.getByText(/Schulterblätter zusammen/)).toBeVisible();
-  await card.getByLabel("RIR").first().fill("2");
   await card.getByLabel("Gewicht (kg)").first().fill("50");
   await card.getByLabel("Wdh.").first().fill("10");
   await card.getByRole("button", { name: "Satz 1 abschliessen" }).click();
+  await expect(card.getByRole("button", { name: "Satz 1 wieder öffnen" })).toBeVisible();
   await page.reload();
   const again = page.locator("article", { has: page.getByRole("heading", { name: "Brustpressen" }) });
-  await expect(again.getByLabel("RIR").first()).toHaveValue("2");
+  await expect(again.getByLabel("Wdh.").first()).toHaveValue("10");
+  await expect(again.getByLabel("RIR")).toHaveCount(0);
 });
 
 test("Übungsbibliothek und Programmeinstellungen", async ({ page }) => {
