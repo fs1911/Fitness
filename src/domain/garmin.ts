@@ -87,7 +87,7 @@ export function mapGarminResponse(raw: unknown): GarminImport {
       type,
       durationMin: r1(seconds / 60),
       // Garmin liefert Meter; Laufband ohne Fusspod oft 0 → leer lassen, Distanz wird nachgetragen.
-      distanceKm: a.distance ? r1(a.distance / 1000) : undefined,
+      distanceKm: a.distance ? Math.round(a.distance / 10) / 100 : undefined,
       kcal: a.calories ? Math.round(a.calories) : undefined,
       avgHr: opt(a.averageHR) ? Math.round(a.averageHR!) : undefined,
       maxHr: opt(a.maxHR) ? Math.round(a.maxHR!) : undefined,
