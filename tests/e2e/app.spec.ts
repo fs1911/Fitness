@@ -315,6 +315,18 @@ test("Cardio: Garmin-Abruf braucht Login, Zone 2 aus Profil", async ({ page }) =
   await expect(page.getByText(/Für den Garmin-Abruf bitte zuerst/)).toBeVisible();
   await expect(page.getByText("Noch keine Cardio-Einheiten")).toBeVisible();
   await expect(page.getByText(/Zone 2 = \d+–\d+ Schläge/)).toBeVisible();
+
+  // Ohne Uhr: Werte vom Display abtippen
+  await page.getByRole("button", { name: "Ohne Uhr erfassen" }).click();
+  await page.getByLabel("Dauer").fill("10:01");
+  await page.getByLabel("Distanz (km)").fill("4,24");
+  await page.getByLabel("kcal (optional)").fill("93");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByText("Gespeichert.")).toBeVisible();
+  await page.getByRole("radio", { name: "Woche" }).click();
+  await expect(page.getByText("4.24 km").first()).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Ergometer" })).toBeVisible();
+
   await page.getByRole("radio", { name: "Zone 2" }).click();
   await expect(page.getByText(/Aktuell: \d+–\d+ Schläge/)).toBeVisible();
 });

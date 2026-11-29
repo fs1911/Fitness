@@ -1,16 +1,25 @@
 "use client";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Download, Info } from "lucide-react";
+import { Download, Info, Plus } from "lucide-react";
 import * as React from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, EmptyState } from "@/components/ui/card";
-import { Field, Input } from "@/components/ui/input";
+import { Field, Input, Select } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { repos } from "@/data";
 import { useSyncStatus } from "@/data/sync";
 import { fetchGarmin } from "@/data/wearables";
-import { CARDIO_TYPE_LABELS, DEFAULT_ZONE2, cardioSummary, weeklyTotals, type CardioSession } from "@/domain/cardio";
+import {
+  CARDIO_TYPES,
+  CARDIO_TYPE_LABELS,
+  DEFAULT_ZONE2,
+  cardioSummary,
+  parseDurationInput,
+  weeklyTotals,
+  type CardioSession,
+  type CardioType,
+} from "@/domain/cardio";
 import { formatDate, formatNumber, formatTime, startOfWeek, toDateInputValue } from "@/domain/format";
 import { garminRange } from "@/domain/garmin";
 import { parseNumber } from "@/domain/parse";
@@ -117,6 +126,109 @@ function GarminSync() {
           {msg.text}
         </p>
       )}
+    </Card>
+  );
+}
+
+function QuickEntry() {
+  const [open, setOpen] = React.useState(false);
+  const init = () => {
+    const now = new Date();
+    return {
+      type: "ergometer" as CardioType,
+      date: toDateInputValue(now),
+      time: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
+      duration: "",
+      km: "",
+      kcal: "",
+    };
+  };
+  const [v, setV] = React.useState(init);
+  const [msg, setMsg] = React.useState<{ ok: boolean; text: string } | null>(null);
+  const set = (k: keyof ReturnType<typeof init>) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setV((p) => ({ ...p, [k]: e.target.value }));
+
+  if (!open) {
+    return (
+      <div>
+        <Button className="w-full" onClick={() => { setV(init()); setOpen(true); }}>
+          <Plus aria-hidden /> Ohne Uhr erfassen
+        </Button>
+        {msg?.ok && <p role="status" className="mt-1 text-sm text-success">{msg.text}</p>}
+      </div>
+    );
+  }
+  return (
+    <Card>
+      <h2 className="font-semibold">Ohne Uhr erfassen</h2>
+      <p className="text-xs text-muted">Werte vom Display abtippen. Dauer wie angezeigt, z. B. 10:01.</p>
+      <form
+        className="mt-2 grid grid-cols-2 items-end gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          try {
+            const duration = parseDurationInput(v.duration);
+            if (duration === null) throw new Error("Dauer z. B. als 10:01 oder 40 eingeben.");
+            const num = (x: string, label: string) => {
+              if (!x.trim()) return undefined;
+              const n = parseNumber(x);
+              if (n === null) throw new Error(`${label}: bitte Zahl eingeben.`);
+              return n;
+            };
+            const start = new Date(`${v.date}T${v.time || "00:00"}`);
+            if (Number.isNaN(start.getTime())) throw new Error("Ungültiges Datum.");
+            const res = await repos.cardio.save({
+              startedAt: start.toISOString(),
+              source: "manuell",
+              type: v.type,
+              durationMin: duration,
+              distanceKm: num(v.km, "Distanz"),
+              kcal: num(v.kcal, "kcal"),
+            });
+            setMsg({ ok: true, text: res.merged ? "Mit vorhandener Einheit zusammengeführt." : "Gespeichert." });
+            setOpen(false);
+          } catch (err) {
+            setMsg({ ok: false, text: err instanceof Error ? err.message : "Fehler" });
+          }
+        }}
+      >
+        <Field label="Gerät" htmlFor="q-type" className="col-span-2">
+          <Select id="q-type" value={v.type} onChange={set("type")}>
+            {CARDIO_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {CARDIO_TYPE_LABELS[t]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Datum" htmlFor="q-date">
+          <Input id="q-date" type="date" value={v.date} onChange={set("date")} />
+        </Field>
+        <Field label="Startzeit" htmlFor="q-time">
+          <Input id="q-time" type="time" value={v.time} onChange={set("time")} />
+        </Field>
+        <Field label="Dauer" htmlFor="q-dur">
+          <Input id="q-dur" inputMode="decimal" value={v.duration} onChange={set("duration")} placeholder="10:01" />
+        </Field>
+        <Field label="Distanz (km)" htmlFor="q-km">
+          <Input id="q-km" inputMode="decimal" value={v.km} onChange={set("km")} placeholder="4,24" />
+        </Field>
+        <Field label="kcal (optional)" htmlFor="q-kcal">
+          <Input id="q-kcal" inputMode="numeric" value={v.kcal} onChange={set("kcal")} />
+        </Field>
+        <div />
+        <Button type="submit" variant="primary">
+          Speichern
+        </Button>
+        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+          Abbrechen
+        </Button>
+        {msg && !msg.ok && (
+          <p role="alert" className="col-span-2 text-sm text-danger">
+            {msg.text}
+          </p>
+        )}
+      </form>
     </Card>
   );
 }
@@ -365,6 +477,7 @@ export default function CardioPage() {
       {tab === "uebersicht" ? (
         <>
           <GarminSync />
+          <QuickEntry />
           <DistanceTodo />
           <Overview />
           <WeekCard />

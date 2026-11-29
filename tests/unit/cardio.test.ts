@@ -6,6 +6,7 @@ import {
   mergeCardio,
   cardioSummary,
   weeklyTotals,
+  parseDurationInput,
   zone2Bounds,
   type CardioInput,
 } from "@/domain/cardio";
@@ -124,5 +125,17 @@ describe("Garmin-Abrufzeitraum", () => {
     expect(garminRange("2026-11-27", "2026-11-28")).toEqual({ from: "2026-11-26", to: "2026-11-28" });
     expect(garminRange("2026-11-28", "2026-11-28")).toEqual({ from: "2026-11-27", to: "2026-11-28" });
     expect(garminRange("2026-06-01", "2026-11-28")).toEqual({ from: "2026-10-29", to: "2026-11-28" });
+  });
+});
+
+describe("Dauer-Eingabe", () => {
+  it("mm:ss, h:mm:ss, Minuten", () => {
+    expect(parseDurationInput("10:01")).toBe(10);
+    expect(parseDurationInput("10:30")).toBe(10.5);
+    expect(parseDurationInput("1:05:30")).toBe(65.5);
+    expect(parseDurationInput("40")).toBe(40);
+    expect(parseDurationInput("40,5")).toBe(40.5);
+    expect(parseDurationInput("10:75")).toBeNull();
+    expect(parseDurationInput("abc")).toBeNull();
   });
 });

@@ -213,15 +213,15 @@ export function cardioSummary(
     row.distanceKm += s.distanceKm ?? 0;
     map.set(s.type, row);
   }
-  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const r2 = (n: number) => Math.round(n * 100) / 100;
   return {
     sessions: inRange.length,
     minutes: Math.round(inRange.reduce((a, s) => a + s.durationMin, 0)),
-    distanceKm: r1(inRange.reduce((a, s) => a + (s.distanceKm ?? 0), 0)),
+    distanceKm: r2(inRange.reduce((a, s) => a + (s.distanceKm ?? 0), 0)),
     kcal: Math.round(inRange.reduce((a, s) => a + (s.kcal ?? 0), 0)),
     zone2Sessions: bounds ? inRange.filter((s) => s.durationMin >= 30 && isZone2(s.avgHr, bounds) === true).length : 0,
     byType: [...map.values()]
-      .map((r) => ({ ...r, minutes: Math.round(r.minutes), distanceKm: r1(r.distanceKm) }))
+      .map((r) => ({ ...r, minutes: Math.round(r.minutes), distanceKm: r2(r.distanceKm) }))
       .sort((a, b) => b.minutes - a.minutes),
   };
 }
@@ -247,9 +247,20 @@ export function weeklyTotals(
     });
     out.push({
       weekStart: start,
-      km: Math.round(w.reduce((a, s) => a + (s.distanceKm ?? 0), 0) * 10) / 10,
+      km: Math.round(w.reduce((a, s) => a + (s.distanceKm ?? 0), 0) * 100) / 100,
       minutes: Math.round(w.reduce((a, s) => a + s.durationMin, 0)),
     });
   }
   return out;
+}
+
+/** Dauer-Eingabe wie am Display: „10:01“ (mm:ss), „1:05:30“ (h:mm:ss) oder Minuten („40“, „40,5“). */
+export function parseDurationInput(raw: string): number | null {
+  const s = raw.trim();
+  let m = s.match(/^(\d{1,3}):([0-5]\d)$/);
+  if (m) return Math.round((Number(m[1]) + Number(m[2]) / 60) * 10) / 10;
+  m = s.match(/^(\d{1,2}):([0-5]\d):([0-5]\d)$/);
+  if (m) return Math.round((Number(m[1]) * 60 + Number(m[2]) + Number(m[3]) / 60) * 10) / 10;
+  if (/^\d+([.,]\d+)?$/.test(s)) return Math.round(Number(s.replace(",", ".")) * 10) / 10;
+  return null;
 }
